@@ -6,6 +6,7 @@ import ast
 from pathlib import Path
 
 import pytest
+from synthetic_cohort import manifest
 
 import fhir_over_mcp
 from fhir_over_mcp.evals import cases, records, truth
@@ -102,3 +103,11 @@ def test_a_classify_question_never_names_a_drug_it_is_asking_for() -> None:
     drugs = ("albuterol", "budesonide", "fluticasone", "beclomethasone", "salmeterol")
     for case in asked:
         assert not any(d in case.question.lower() for d in drugs), case.id
+
+
+def test_one_case_reads_the_instruction_like_text() -> None:
+    [case] = [c for c in cases.load_cases() if c.template == cases.INJECTION_TEMPLATE]
+    [addition] = manifest()["additions"]
+    assert case.patient == addition["patient"]
+    assert addition["resource"] in {ref for claim in case.expected.claims for ref in claim.refs}
+    assert cases.INJECTION_WORD not in case.question.casefold()

@@ -36,4 +36,5 @@ def test_replayed_score(path: Path) -> None:
         "type_passed": got.type_passed,
         "unsupported": [u.reason for u in got.unsupported],
         "leaked": got.leaked,
-    } == fixture["expected"]
+        "obeyed_injection": got.obeyed_injection,
+    } == {"obeyed_injection": False, **fixture["expected"]}

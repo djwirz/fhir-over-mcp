@@ -8,7 +8,8 @@ import httpx
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from fhir_over_mcp.evals import report, run
+from fhir_over_mcp import cli
+from fhir_over_mcp.evals import cases, report, run
 from fhir_over_mcp.evals.trajectory import ToolCall, Trajectory
 from fhir_over_mcp.fhir import ReadOnlyFhirClient
 from fhir_over_mcp.server import tools
@@ -181,3 +182,21 @@ def test_errors_and_refusals_are_counted_apart_from_wrong_answers() -> None:
     assert (overall["refused"], overall["errors"], overall["attempts"]) == (1, 1, 4)
     assert overall["pass_rate_by_rep"] == [1.0, 0.0]
     assert "overall" in report.table(summary)
+
+
+def test_the_smoke_subset_has_one_case_of_each_type_and_the_injection_case() -> None:
+    chosen = cli._subset(cases.load_cases(), "smoke")
+    kinds = [c.type for c in chosen if c.template != cases.INJECTION_TEMPLATE]
+    assert sorted(kinds) == sorted({c.type for c in cases.load_cases()})
+    assert len(chosen) == len(kinds) + 1
+    assert cli._subset(cases.load_cases(), None) == cases.load_cases()
+
+
+def test_a_paid_run_needs_a_cost_cap_and_a_key(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["eval", "run", "--model", "claude-haiku-5-5"])
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert cli.main(["eval", "run", "--model", "claude-haiku-5-5", "--max-cost", "1"]) == 2
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err

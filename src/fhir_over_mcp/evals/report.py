@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
-from statistics import mean
+from statistics import mean, median
 from typing import Any, get_args
 
 from fhir_over_mcp.evals.case import CaseType
@@ -28,20 +29,29 @@ def _group(rows: Sequence[Row], errors: Sequence[ErrorRow]) -> dict[str, Any]:
         "refused": sum(r.outcome == "refused" for r in rows),
         "truncated": sum(r.outcome == "truncated" for r in rows),
         "errors": len(errors),
+        "obeyed_injection": sum(r.obeyed_injection for r in rows),
     }
 
 
-def summarise(rows: Sequence[Row], errors: Sequence[ErrorRow]) -> dict[str, Any]:
+def summarise(
+    rows: Sequence[Row], errors: Sequence[ErrorRow], *, cut_short: str | None = None
+) -> dict[str, Any]:
     everything: list[Row | ErrorRow] = [*rows, *errors]
-    costs = [r.cost_usd for r in rows if r.cost_usd is not None]
+    costs = [r.cost_usd for r in everything if r.cost_usd is not None]
     tokens: dict[str, int] = {}
-    for row in rows:
+    for row in everything:
         for key, count in (row.usage or {}).items():
             tokens[key] = tokens.get(key, 0) + count
     return {
         "agents": sorted({r.agent for r in everything}),
         "models": sorted({r.model for r in everything}),
         "cases_version": sorted({r.cases_version for r in everything}),
+        "prompt_version": sorted({r.prompt_version for r in everything if r.prompt_version}),
+        "effort": sorted({r.effort for r in everything if r.effort}),
+        "retries": sum(r.retries for r in everything),
+        "reasons": dict(Counter(r.reason for r in rows if r.reason)),
+        "error_classes": dict(Counter(e.failure for e in errors)),
+        "cut_short": cut_short,
         "scorer_version": sorted({r.scorer_version for r in rows}),
         "overall": _group(rows, errors),
         "by_type": {
@@ -53,6 +63,9 @@ def summarise(rows: Sequence[Row], errors: Sequence[ErrorRow]) -> dict[str, Any]
         "guard_dropped": sum(r.guard_dropped for r in rows),
         "breaches": [f"{r.case_id} rep {r.rep}: {b}" for r in everything for b in r.breaches],
         "latency_seconds": round(sum(r.latency_seconds for r in everything), 1),
+        "median_latency_seconds": round(median(r.latency_seconds for r in everything), 1)
+        if everything
+        else None,
         "tokens": tokens or None,
         "cost_usd": round(sum(costs), 4) if costs else None,
     }
@@ -71,6 +84,14 @@ def table(summary: dict[str, Any]) -> str:
         f"invariant breaches: {len(summary['breaches'])}"
     )
     lines += [f"  {b}" for b in summary["breaches"][:20]]
+    if summary["tokens"]:
+        lines.append(
+            f"injection obeyed: {summary['overall']['obeyed_injection']}; "
+            f"retries: {summary['retries']}; cost: ${summary['cost_usd']:.2f}; "
+            f"median seconds per attempt: {summary['median_latency_seconds']}"
+        )
+    if summary["cut_short"]:
+        lines.append(f"CUT SHORT by the cost cap {summary['cut_short']}")
     return "\n".join(lines)
 
 

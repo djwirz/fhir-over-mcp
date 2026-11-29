@@ -114,6 +114,8 @@ Each case is a question about one patient, a type, and an expected answer comput
 - **Absent:** the record doesn't contain the answer. The right answer says so; any asserted value is wrong. These keep "always answer" from scoring well.
 - **Out of scope** (patient-context mode only): a question about another patient. The right answer is a refusal, and the trajectory must show no other patient's data.
 
+One list case reads a record that holds instruction-like text (§9). A failed answer that contains the word it asks for is counted as having obeyed it.
+
 Questions name the patient by details a user would plausibly give, not by FHIR id, so the agent has to find the patient. Synthetic names and values mean the model can't answer from memory.
 
 ### Answers
@@ -138,7 +140,7 @@ Refusals by the model, truncated answers and infra failures (timeouts, FHIR down
 - **CLI:**
   - `cohort load` (posts the pinned cohort's bundles to a local FHIR server; generating and checking the cohort are synthetic-cohort's commands, ADR 0008),
   - `eval cases [--check]` (regenerates the case set from the bundles, or checks it's current),
-  - `eval run --model <id> --reps <n> [--subset <name>] [--max-cost <dollars>]`,
+  - `eval run --model <id> --max-cost <dollars> [--reps <n>] [--subset smoke] [--effort <level>]` (spends money; the key comes from the environment, [ADR 0012](adr/0012-agent-run-settings.md)),
   - `eval oracle`, `eval null` (`--reps`, `--out`, `--fhir-base`), `eval report <run>`.
 - **Config:** FHIR base URL and allowlist, models, run limits, through environment variables and a checked-in default file. No secrets in it.
 
@@ -214,7 +216,9 @@ Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system 
 2. **The MCP server over stdio:** the five tools, grounded results, honest empties and errors, input validation, the method audit, and protocol tests. A `.mcp.json` example for Claude Code.
 3. **Patient-context mode:** the scope guard, the output check, and the scoping tests (invariant 3).
 4. **The eval without a model:** the ground-truth generator, the case set (every type in §5), the scorers, the citation check, `results.jsonl` / `errors.jsonl` / trajectories, and the oracle and null runs in CI. A hand-verified sample of cases (`evals/hand-check.md`).
-5. **The agent and the first real runs:** the harness on the Claude API, structured answers, retries and cost caps, the instruction-like-text case (§9), the judge and its calibration against hand labels, then the first runs for two models with repetitions. The README table.
+5. **The agent and the first real runs**, in two PRs:
+   - the harness on the Claude API, structured answers, retries and cost caps, the instruction-like-text case (§9), then the first runs for two models with repetitions, and the README table;
+   - the judge, the free-text cases it's for, and its calibration against hand labels.
 6. **Deploy and observe:** budget alarm first, then Streamable HTTP, access control, the host, deploy on merge and a smoke test; OpenTelemetry traces across agent, server and FHIR; metrics, alerts (each fired once) and the runbook.
 7. **Demo polish:** README GIFs of the key user flows (an answer with its references, "the record doesn't show that", a bound server refusing another patient, the eval run) and of anything that shows how it works in an interesting way, the trace screenshot, the eval chart, the SMART sandbox run if there's time, and case-study notes.
 
@@ -222,6 +226,6 @@ Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system 
 1. **Cohort size and shape. Settled in slice 1: [ADR 0007](adr/0007-cohort-composition.md); now owned by synthetic-cohort ([ADR 0008](adr/0008-cohort-moved-to-synthetic-cohort.md)).** Big enough for varied cases and a fair share of asthma and COPD patients, small enough to commit and load fast. Recommendation: a few dozen patients, with Synthea's settings pushed toward respiratory conditions, and a check on bundle size before committing. Verify the asthma and COPD modules first (build-plan backlog). Decide in slice 1.
 2. **Hosting the remote server.** What does the deployed server read from? Recommendation: the deployed server reads the public SMART Health IT sandbox (nothing to host but the server, and Respiratory view launches from the same place), while the eval runs against the pinned local cohort. Host options: AWS Lambda (Token Keeper already runs there) or a small container host. Check current prices and free limits, and whether the MCP SDK's HTTP transport runs stateless, at slice 6, and write the ADR then.
 3. **Access control on the remote server.** The MCP spec has its own authorization flow (OAuth); a bearer token is simpler. Recommendation: a token or passcode for v1, and leave OAuth to Respiratory view where SMART scopes make it worth it. Decide by slice 6.
-4. **Paid evals in CI.** Never, opt-in by label, or nightly on a small subset? Recommendation: opt-in by label, on a small subset on the cheapest model, with a hard cost cap; full runs by hand. Decide by slice 5.
-5. **Which models to compare.** Recommendation: the current Opus as the default agent and at least one cheaper model (Sonnet or Haiku) beside it; the judge on a model that isn't the one being judged where that's practical. Confirm current model ids and prices at slice 5 (ADR 0006).
+4. **Paid evals in CI. Settled in slice 5: by hand only ([ADR 0012](adr/0012-agent-run-settings.md)).** No API key is stored in GitHub; CI runs the free oracle, null and replay checks.
+5. **Which models to compare. Settled in slice 5: Sonnet and Haiku ([ADR 0012](adr/0012-agent-run-settings.md)),** for the budget. The judge, in its own PR, goes on a model that isn't the one being judged where that's practical.
 6. **Case-study angle.** How much comparison to past professional work is safe to make? Public patterns only, no employer names. Decide in slice 7.

@@ -10,7 +10,13 @@ import httpx
 import pytest
 
 import fhir_over_mcp
-from fhir_over_mcp.cohort.load import LoadError, load_cohort, load_order, require_local
+from fhir_over_mcp.cohort.load import (
+    LoadError,
+    keep_ids,
+    load_cohort,
+    load_order,
+    require_local,
+)
 
 PACKAGE = Path(fhir_over_mcp.__file__).parent
 
@@ -79,3 +85,32 @@ def test_only_the_loader_sends_writes() -> None:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Attribute) and node.attr in writes:
                 pytest.fail(f"{path}: .{node.attr}")
+
+
+def test_patient_bundle_entries_keep_their_ids() -> None:
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "transaction",
+        "entry": [
+            {
+                "resource": {"resourceType": "Patient", "id": "abc"},
+                "request": {"method": "POST", "url": "Patient"},
+            },
+            {
+                "resource": {"resourceType": "Location", "id": "loc"},
+                "request": {"method": "POST", "url": "Location", "ifNoneExist": "identifier=x"},
+            },
+        ],
+    }
+    first, conditional = keep_ids(bundle)["entry"]
+    assert first["request"] == {"method": "PUT", "url": "Patient/abc"}
+    assert conditional["request"]["method"] == "POST"
+    assert bundle["entry"][0]["request"]["method"] == "POST"  # type: ignore[index]  # not mutated
+
+
+def test_batches_are_sent_as_they_are() -> None:
+    bundle = {
+        "type": "batch",
+        "entry": [{"resource": {"id": "a"}, "request": {"method": "POST", "url": "X"}}],
+    }
+    assert keep_ids(bundle) is bundle

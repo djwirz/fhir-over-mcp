@@ -1,0 +1,25 @@
+# Code lists for the "classify" cases (spec §5). RxNorm codes of the medications in the pinned
+# cohort that belong to each class.
+#
+# Source: NLM RxClass, ATC classes per RxNorm concept, e.g.
+#   https://rxnav.nlm.nih.gov/REST/rxclass/class/byRxcui.json?rxcui=895996&relaSource=ATC
+# Retrieved 2026-11-29 (RxNorm release 02-Nov-2026). Every medication code in the cohort was
+# looked up, so within the cohort the lists are complete. A new cohort tag needs this redone;
+# the generator refuses to run if it finds a medication code that isn't in `checked`.
+
+[inhaled-corticosteroid]
+label = "inhaled corticosteroid (alone or in a combination inhaler)"
+source = "ATC R03BA, glucocorticoids for inhalation (includes the combination class R03AK entry)"
+codes = ["349094", "351109", "895996", "896001", "896209", "1998772"]
+
+[short-acting-beta-agonist]
+# The label goes into the question, so it names the class and never a drug in it.
+label = "short-acting beta-2 agonist for inhalation"
+# ATC R03AC doesn't separate short- from long-acting: salmeterol (in 896209) is left out as
+# long-acting, which leaves the albuterol products.
+source = "ATC R03AC, selective beta-2 agonists for inhalation, short-acting ingredients only"
+codes = ["245314", "351136", "630208", "745752", "859088"]
+
+[checked]
+# Every medication code that was looked up.
+codes = ["1000126", "1014676", "1014678", "1043400", "1049504", "1049625", "1049630", "106258", "106892", "1804799", "1860491", "1870230", "198335", "198405", "1998772", "2001499", "209387", "241834", "245314", "308136", "308192", "309097", "309362", "310798", "310965", "311372", "312961", "313782", "313820", "314076", "349094", "351109", "351136", "389221", "477045", "562251", "617296", "630208", "665078", "705129", "745752", "748879", "748962", "757594", "807283", "808917", "831533", "834061", "849574", "856987", "857005", "859088", "861467", "866412", "895996", "896001", "896209", "904419", "993770", "997488"]

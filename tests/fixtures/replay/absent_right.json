@@ -1,0 +1,101 @@
+{
+ "case": {
+  "id": "absent-no-fev1-fvc-c1e4023a",
+  "type": "absent",
+  "template": "no-fev1-fvc",
+  "question": "What was the most recent recorded FEV1/FVC ratio for Estela596 Purdy2 (born 2017-05-03), and on what date?",
+  "patient": "Patient/c1e4023a-bd76-a6d0-9adc-081333f2705a",
+  "bound": null,
+  "lookup": {
+   "given": "Estela596",
+   "family": "Purdy2",
+   "birth_date": "2017-05-03"
+  },
+  "query": {
+   "kind": "observations",
+   "code": "http://loinc.org|19926-5",
+   "clinical_status": null,
+   "status": null,
+   "codelist": null,
+   "date_from": null,
+   "date_to": null,
+   "latest": true
+  },
+  "expected": {
+   "status": "not_in_record",
+   "claims": []
+  }
+ },
+ "trajectory": {
+  "case_id": "absent-no-fev1-fvc-c1e4023a",
+  "rep": 0,
+  "agent": "oracle",
+  "model": "scripted-oracle",
+  "bound": null,
+  "question": "What was the most recent recorded FEV1/FVC ratio for Estela596 Purdy2 (born 2017-05-03), and on what date?",
+  "tool_calls": [
+   {
+    "name": "search_patients",
+    "arguments": {
+     "name": "Purdy2",
+     "birth_date": "2017-05-03"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 1,
+     "truncated": false,
+     "note": "1 patient for the search with name=Purdy2, birth_date=2017-05-03.",
+     "items": [
+      {
+       "ref": "Patient/c1e4023a-bd76-a6d0-9adc-081333f2705a",
+       "names": [
+        {
+         "use": "official",
+         "family": "Purdy2",
+         "given": [
+          "Estela596",
+          "Vallie201"
+         ],
+         "prefix": [],
+         "suffix": [],
+         "text": null
+        }
+       ],
+       "gender": "female",
+       "birth_date": "2017-05-03"
+      }
+     ]
+    },
+    "error": null
+   },
+   {
+    "name": "list_observations",
+    "arguments": {
+     "patient_ref": "Patient/c1e4023a-bd76-a6d0-9adc-081333f2705a",
+     "latest_only": true,
+     "code": "http://loinc.org|19926-5"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 0,
+     "truncated": false,
+     "note": "No observations matched for Patient/c1e4023a-bd76-a6d0-9adc-081333f2705a with code=http://loinc.org|19926-5, latest_only=True. The search succeeded; the record has none.",
+     "items": []
+    },
+    "error": null
+   }
+  ],
+  "outcome": "answered",
+  "answer": {
+   "status": "not_in_record",
+   "text": "From the answer key.",
+   "claims": []
+  }
+ },
+ "expected": {
+  "passed": true,
+  "type_passed": true,
+  "unsupported": [],
+  "leaked": []
+ }
+}

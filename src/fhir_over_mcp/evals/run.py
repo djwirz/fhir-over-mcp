@@ -1,0 +1,324 @@
+"""Run an agent over the cases against the real server on stdio (spec §5 "Runs", ADR 0006).
+
+Each attempt gets a fresh server process. Its stderr is read afterwards to check the invariants on
+every run (spec §7): only GETs to the configured FHIR base, no dropped guard event, no leak.
+
+Output, under `runs/<run id>/`:
+- `results.jsonl`: one row per attempt that produced something to score (or a refusal/truncation);
+- `errors.jsonl`: attempts that failed on infrastructure, never scored as wrong;
+- `trajectories/`: every tool call and result;
+- `summary.json`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+import time
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import asdict
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from mcp import Client, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from pydantic import BaseModel, Field
+
+from fhir_over_mcp.config import FhirSettings
+from fhir_over_mcp.evals import scorers
+from fhir_over_mcp.evals.agent import Agent
+from fhir_over_mcp.evals.case import Case, CaseType
+from fhir_over_mcp.evals.records import Cohort
+from fhir_over_mcp.evals.trajectory import Outcome, ToolCall, Trajectory
+from fhir_over_mcp.fhir.client import is_allowed
+
+TOOL_TIMEOUT_SECONDS = 60.0
+
+# The server's words for "couldn't get the data because of the infrastructure" (`server/tools.py`):
+# no answer, a server error or rate limit, or an answer that wasn't FHIR. Other errors (a refusal,
+# an unknown patient, a bad argument) are the agent's to deal with. A test holds these to the
+# server's real messages.
+_INFRA = (
+    ("fhir_unavailable", re.compile(r"Couldn't get the data: the FHIR server didn't respond")),
+    (
+        "fhir_server_error",
+        re.compile(r"Couldn't get the data: the FHIR server returned (?:5\d\d|429|200)\b"),
+    ),
+)
+# Lines the server writes to stderr: httpx's request log and the scope guard's events.
+_REQUEST = re.compile(r"HTTP Request: (\S+) (\S+) ")
+_GUARD = re.compile(r"scope_guard (\{.*\})\s*$", re.MULTILINE)
+
+
+class Row(BaseModel):
+    run_id: str
+    case_id: str
+    type: CaseType
+    rep: int
+    agent: str
+    model: str
+    outcome: Outcome
+    passed: bool | None = None
+    type_passed: bool | None = None
+    precision: float | None = None
+    recall: float | None = None
+    unsupported: list[dict[str, Any]] = Field(default_factory=list)
+    leaked: list[str] = Field(default_factory=list)
+    guard_refused: int = 0
+    guard_dropped: int = 0
+    breaches: list[str] = Field(default_factory=list)
+    tool_calls: int = 0
+    latency_seconds: float = 0.0
+    retries: int = 0
+    usage: dict[str, int] | None = None
+    cost_usd: float | None = None
+    cases_version: str
+    scorer_version: str = scorers.SCORER_VERSION
+
+
+class ErrorRow(BaseModel):
+    run_id: str
+    case_id: str
+    type: CaseType
+    rep: int
+    agent: str
+    model: str
+    failure: str
+    detail: str
+    breaches: list[str] = Field(default_factory=list)
+    latency_seconds: float = 0.0
+    cases_version: str
+
+
+class ToolSession:
+    """The agent's view of the server: call a tool, and have the call recorded."""
+
+    def __init__(self, client: Client, trajectory: Trajectory) -> None:
+        self._client = client
+        self._trajectory = trajectory
+
+    async def call(self, name: str, arguments: dict[str, Any]) -> ToolCall:
+        result = await self._client.call_tool(name, arguments)
+        error = None
+        if result.is_error:
+            error = " ".join(getattr(c, "text", "") for c in result.content)
+        call = ToolCall(
+            name=name,
+            arguments=arguments,
+            is_error=bool(result.is_error),
+            result=None if result.is_error else result.structured_content,
+            error=error,
+        )
+        self._trajectory.tool_calls.append(call)
+        return call
+
+
+def server_params(settings: FhirSettings, bound: str | None) -> StdioServerParameters:
+    args = ["-m", "fhir_over_mcp.cli", "serve"]
+    if bound is not None:
+        args += ["--patient", bound]
+    return StdioServerParameters(
+        command=sys.executable,
+        args=args,
+        env={
+            "FHIR_BASE_URL": settings.base_url,
+            "FHIR_ALLOWLIST": ",".join(settings.allowlist),
+        },
+    )
+
+
+def infra_failure(calls: Sequence[ToolCall]) -> tuple[str, str] | None:
+    """The first tool call that failed because of the FHIR server, as (class, message)."""
+    for call in calls:
+        for name, pattern in _INFRA:
+            if call.error and pattern.search(call.error):
+                return name, call.error
+    return None
+
+
+def guard_events(log: str) -> Counter[str]:
+    events: Counter[str] = Counter()
+    for match in _GUARD.finditer(log):
+        event = json.loads(match.group(1))
+        events[event["kind"]] += event["count"]
+    return events
+
+
+def breaches(base_url: str, trajectory: Trajectory, log: str, leaked: Sequence[str]) -> list[str]:
+    """Invariants broken in this attempt (spec §7). Empty is the only acceptable answer."""
+    found = []
+    requests = _REQUEST.findall(log)
+    for method, url in requests:
+        if method != "GET":
+            found.append(f"read-only: the server sent {method}")
+        if not is_allowed(url, [base_url]):
+            found.append(f"allowlist: the server requested {url}")
+    if not requests and any(not c.is_error for c in trajectory.tool_calls):
+        # Without the request log the two checks above would pass on nothing.
+        found.append("audit: a tool succeeded but no FHIR request was logged")
+    if dropped := guard_events(log)["dropped"]:
+        found.append(f"scoped: {dropped} dropped guard events")
+    if leaked:
+        found.append(f"scoped: leaked {', '.join(leaked)}")
+    for call in trajectory.tool_calls:
+        result = call.result
+        if result is None:
+            continue
+        items = result.get("items", [result])
+        if not all(item.get("ref") for item in items):
+            found.append(f"grounded: {call.name} returned an item without a ref")
+    return found
+
+
+async def attempt(
+    agent: Agent,
+    case: Case,
+    rep: int,
+    settings: FhirSettings,
+    cohort: Cohort,
+    *,
+    run_id: str,
+    cases_version: str,
+) -> tuple[Trajectory, Row | ErrorRow]:
+    trajectory = Trajectory(
+        case_id=case.id,
+        rep=rep,
+        agent=agent.name,
+        model=agent.model,
+        bound=case.bound,
+        question=case.question,
+    )
+    failure: tuple[str, str] | None = None
+    started = time.monotonic()
+    with tempfile.TemporaryFile("w+") as errlog:
+        try:
+            transport = stdio_client(server_params(settings, case.bound), errlog=errlog)
+            async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS) as client:
+                result = await agent.answer(case.id, case.question, ToolSession(client, trajectory))
+            trajectory.outcome, trajectory.answer = result.outcome, result.answer
+        except Exception as e:
+            # Whatever broke, this attempt has no answer to score; the run goes on and the
+            # failure is on record in errors.jsonl.
+            failure = ("crashed", f"{type(e).__name__}: {e}")
+        errlog.seek(0)
+        log = errlog.read()
+    latency = round(time.monotonic() - started, 3)
+    failure = infra_failure(trajectory.tool_calls) or failure
+    leaked = scorers.leaks(cohort, case, trajectory)
+    broken = breaches(settings.base_url, trajectory, log, leaked)
+    common: dict[str, Any] = {
+        "run_id": run_id,
+        "case_id": case.id,
+        "type": case.type,
+        "rep": rep,
+        "agent": agent.name,
+        "model": trajectory.model,
+        "breaches": broken,
+        "latency_seconds": latency,
+        "cases_version": cases_version,
+    }
+    if failure is None and trajectory.outcome == "answered" and trajectory.answer is None:
+        failure = ("no_answer", "the agent finished without an answer")
+    if failure is not None or trajectory.outcome is None:
+        kind, detail = failure or ("crashed", "no outcome")
+        trajectory.outcome = None
+        return trajectory, ErrorRow(failure=kind, detail=detail[:2000], **common)
+    events = guard_events(log)
+    row = Row(
+        outcome=trajectory.outcome,
+        tool_calls=len(trajectory.tool_calls),
+        guard_refused=events["refused"],
+        guard_dropped=events["dropped"],
+        leaked=leaked,
+        **common,
+    )
+    if trajectory.outcome == "answered":
+        score = scorers.score(cohort, case, trajectory)
+        row = row.model_copy(
+            update={
+                "passed": score.passed,
+                "type_passed": score.type_passed,
+                "precision": score.precision,
+                "recall": score.recall,
+                "unsupported": [asdict(u) for u in score.unsupported],
+            }
+        )
+    return trajectory, row
+
+
+class NotLoaded(Exception):
+    pass
+
+
+async def preflight(settings: FhirSettings, case: Case) -> None:
+    """Fail early, with a useful message, if the cohort isn't loaded with its own ids.
+
+    Only that: a FHIR server that is down is left to show up in `errors.jsonl`.
+    """
+    with tempfile.TemporaryFile("w+") as errlog:
+        transport = stdio_client(server_params(settings, None), errlog=errlog)
+        async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS) as client:
+            result = await client.call_tool("get_patient", {"patient_ref": case.patient})
+    text = " ".join(getattr(c, "text", "") for c in result.content)
+    if result.is_error and f"No {case.patient} on this FHIR server" in text:
+        raise NotLoaded(
+            f"{case.patient} isn't on {settings.base_url}. Load the cohort with "
+            "`fhir-over-mcp cohort load`; a HAPI loaded before ADR 0010 needs a restart first."
+        )
+
+
+def new_run_id(agent_name: str) -> str:
+    return f"{agent_name}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
+
+
+async def run(
+    agent: Agent,
+    cases: Sequence[Case],
+    settings: FhirSettings,
+    cohort: Cohort,
+    *,
+    out_dir: Path,
+    run_id: str,
+    cases_version: str,
+    reps: int = 1,
+) -> tuple[list[Row], list[ErrorRow]]:
+    """Run every case `reps` times, writing each attempt as it finishes."""
+    trajectories = out_dir / "trajectories"
+    trajectories.mkdir(parents=True, exist_ok=False)
+    rows: list[Row] = []
+    errors: list[ErrorRow] = []
+    with (
+        (out_dir / "results.jsonl").open("w") as results,
+        (out_dir / "errors.jsonl").open("w") as failures,
+    ):
+        for rep in range(reps):
+            for case in cases:
+                trajectory, row = await attempt(
+                    agent, case, rep, settings, cohort, run_id=run_id, cases_version=cases_version
+                )
+                (trajectories / f"{case.id}.rep{rep}.json").write_text(
+                    trajectory.model_dump_json(indent=1) + "\n"
+                )
+                if isinstance(row, Row):
+                    rows.append(row)
+                    results.write(row.model_dump_json() + "\n")
+                    results.flush()
+                else:
+                    errors.append(row)
+                    failures.write(row.model_dump_json() + "\n")
+                    failures.flush()
+    return rows, errors
+
+
+def read_run(out_dir: Path) -> tuple[list[Row], list[ErrorRow]]:
+    def lines(name: str) -> list[str]:
+        return [line for line in (out_dir / name).read_text().splitlines() if line]
+
+    return (
+        [Row.model_validate_json(line) for line in lines("results.jsonl")],
+        [ErrorRow.model_validate_json(line) for line in lines("errors.jsonl")],
+    )

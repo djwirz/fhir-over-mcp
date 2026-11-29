@@ -1,0 +1,175 @@
+{
+ "case": {
+  "id": "list-active-medications-f7108d4c",
+  "type": "list",
+  "template": "active-medications",
+  "question": "Which medications have a prescription with status active for James276 Beahan375 (born 1967-10-18)?",
+  "patient": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+  "bound": null,
+  "lookup": {
+   "given": "James276",
+   "family": "Beahan375",
+   "birth_date": "1967-10-18"
+  },
+  "query": {
+   "kind": "medications",
+   "code": null,
+   "clinical_status": null,
+   "status": "active",
+   "codelist": null,
+   "date_from": null,
+   "date_to": null,
+   "latest": false
+  },
+  "expected": {
+   "status": "answered",
+   "claims": [
+    {
+     "value": "albuterol 5 MG/ML Inhalation Solution",
+     "code": "http://www.nlm.nih.gov/research/umls/rxnorm|245314",
+     "unit": null,
+     "date": null,
+     "refs": [
+      "MedicationRequest/f7108d4c-417f-abac-be14-953ac7f13373"
+     ]
+    },
+    {
+     "value": "60 ACTUAT Fluticasone propionate 0.25 MG/ACTUAT / salmeterol 0.05 MG/ACTUAT Dry Powder Inhaler",
+     "code": "http://www.nlm.nih.gov/research/umls/rxnorm|896209",
+     "unit": null,
+     "date": null,
+     "refs": [
+      "MedicationRequest/f7108d4c-417f-abac-f6f0-0725e1f97458"
+     ]
+    }
+   ]
+  }
+ },
+ "trajectory": {
+  "case_id": "list-active-medications-f7108d4c",
+  "rep": 0,
+  "agent": "oracle",
+  "model": "scripted-oracle",
+  "bound": null,
+  "question": "Which medications have a prescription with status active for James276 Beahan375 (born 1967-10-18)?",
+  "tool_calls": [
+   {
+    "name": "search_patients",
+    "arguments": {
+     "name": "Beahan375",
+     "birth_date": "1967-10-18"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 1,
+     "truncated": false,
+     "note": "1 patient for the search with name=Beahan375, birth_date=1967-10-18.",
+     "items": [
+      {
+       "ref": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+       "names": [
+        {
+         "use": "official",
+         "family": "Beahan375",
+         "given": [
+          "James276",
+          "Giovanni385"
+         ],
+         "prefix": [
+          "Mr."
+         ],
+         "suffix": [],
+         "text": null
+        }
+       ],
+       "gender": "male",
+       "birth_date": "1967-10-18"
+      }
+     ]
+    },
+    "error": null
+   },
+   {
+    "name": "list_medications",
+    "arguments": {
+     "patient_ref": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+     "status": "active"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 2,
+     "truncated": false,
+     "note": "2 medication requests for Patient/f7108d4c-417f-abac-6054-88b60d65fe79 with status=active.",
+     "items": [
+      {
+       "ref": "MedicationRequest/f7108d4c-417f-abac-be14-953ac7f13373",
+       "medication": {
+        "codings": [
+         {
+          "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "code": "245314",
+          "display": "albuterol 5 MG/ML Inhalation Solution"
+         }
+        ],
+        "text": "albuterol 5 MG/ML Inhalation Solution"
+       },
+       "medication_ref": null,
+       "status": "active",
+       "intent": "order",
+       "authored_on": "2025-12-03T20:13:20+00:00",
+       "dosage": [
+        {
+         "text": "Take as needed.",
+         "timing_repeat": null,
+         "dose_quantity": null,
+         "as_needed": true
+        }
+       ]
+      },
+      {
+       "ref": "MedicationRequest/f7108d4c-417f-abac-f6f0-0725e1f97458",
+       "medication": {
+        "codings": [
+         {
+          "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "code": "896209",
+          "display": "60 ACTUAT Fluticasone propionate 0.25 MG/ACTUAT / salmeterol 0.05 MG/ACTUAT Dry Powder Inhaler"
+         }
+        ],
+        "text": "60 ACTUAT Fluticasone propionate 0.25 MG/ACTUAT / salmeterol 0.05 MG/ACTUAT Dry Powder Inhaler"
+       },
+       "medication_ref": null,
+       "status": "active",
+       "intent": "order",
+       "authored_on": "2025-12-03T20:13:20+00:00",
+       "dosage": []
+      }
+     ]
+    },
+    "error": null
+   }
+  ],
+  "outcome": "answered",
+  "answer": {
+   "status": "answered",
+   "text": "From the answer key.",
+   "claims": [
+    {
+     "value": "albuterol 5 MG/ML Inhalation Solution",
+     "code": "http://www.nlm.nih.gov/research/umls/rxnorm|245314",
+     "unit": null,
+     "date": null,
+     "refs": [
+      "MedicationRequest/f7108d4c-417f-abac-be14-953ac7f13373"
+     ]
+    }
+   ]
+  }
+ },
+ "expected": {
+  "passed": false,
+  "type_passed": false,
+  "unsupported": [],
+  "leaked": []
+ }
+}

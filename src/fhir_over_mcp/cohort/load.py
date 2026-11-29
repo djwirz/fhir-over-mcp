@@ -6,12 +6,16 @@ development, tests and CI, kept apart from the read-only client on purpose:
   (a unit test checks this), so it can't widen what the server can do (invariant 1);
 - it refuses any base URL whose host isn't the local machine, so it can't write to a sandbox
   or anything else on the allowlist.
+
+Patient bundles keep Synthea's ids (ADR 0010), so a ref means the same resource in the bundle
+files (the eval's ground truth) and on the server.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -41,6 +45,27 @@ def load_order(bundle_dir: Path) -> list[Path]:
     return shared + [f for f in files if f not in shared]
 
 
+def keep_ids(bundle: dict[str, Any]) -> dict[str, Any]:
+    """Ask the server to keep each resource's id: `POST Type` becomes `PUT Type/<id>`.
+
+    Only unconditional creates in a transaction are rewritten, which is the patient bundles. The
+    hospital and practitioner bundles are batches of conditional creates, shared between the two
+    Synthea runs, and no tool reads them, so they're sent as they are. References inside the
+    transaction (`urn:uuid:...`) are resolved by the server as before.
+    """
+    if bundle.get("type") != "transaction":
+        return bundle
+    entries = []
+    for entry in bundle.get("entry", []):
+        request = entry.get("request", {})
+        resource = entry.get("resource", {})
+        if request.get("method") == "POST" and "ifNoneExist" not in request and "id" in resource:
+            url = f"{resource['resourceType']}/{resource['id']}"
+            entry = {**entry, "request": {"method": "PUT", "url": url}}
+        entries.append(entry)
+    return {**bundle, "entry": entries}
+
+
 def load_cohort(
     base_url: str,
     bundle_dir: Path,
@@ -48,14 +73,14 @@ def load_cohort(
     timeout_seconds: float = 300.0,
     transport: httpx.BaseTransport | None = None,
 ) -> int:
-    """POST each transaction bundle to the server root. Returns the number of bundles loaded."""
+    """POST each bundle to the server root. Returns the number of bundles loaded."""
     base = require_local(base_url)
     files = load_order(bundle_dir)
     if not files:
         raise LoadError(f"no bundles in {bundle_dir}")
     with httpx.Client(timeout=timeout_seconds, transport=transport) as http:
         for path in files:
-            bundle = json.loads(path.read_text())
+            bundle = keep_ids(json.loads(path.read_text()))
             response = http.post(
                 base, json=bundle, headers={"Content-Type": "application/fhir+json"}
             )

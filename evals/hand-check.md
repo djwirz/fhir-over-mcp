@@ -227,9 +227,9 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 
 ## 10. classify: `classify-short-acting-beta-agonist-abf523c9`
 
-- [ ] Checked by hand <!-- classify-short-acting-beta-agonist-abf523c9 41e46199c0c1 -->
+- [ ] Checked by hand <!-- classify-short-acting-beta-agonist-abf523c9 7c16415c5a95 -->
 
-**Question:** Of all the medications ever prescribed to Jaime666 Escobar593 (born 1966-09-11), whatever the prescription's status, which count as this: short-acting beta-2 agonist (albuterol) for inhalation?
+**Question:** Of all the medications ever prescribed to Jaime666 Escobar593 (born 1966-09-11), whatever the prescription's status, which count as this: short-acting beta-2 agonist for inhalation?
 
 **Expected:** `answered`
 

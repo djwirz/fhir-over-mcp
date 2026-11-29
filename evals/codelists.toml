@@ -13,7 +13,8 @@ source = "ATC R03BA, glucocorticoids for inhalation (includes the combination cl
 codes = ["349094", "351109", "895996", "896001", "896209", "1998772"]
 
 [short-acting-beta-agonist]
-label = "short-acting beta-2 agonist (albuterol) for inhalation"
+# The label goes into the question, so it names the class and never a drug in it.
+label = "short-acting beta-2 agonist for inhalation"
 # ATC R03AC doesn't separate short- from long-acting: salmeterol (in 896209) is left out as
 # long-acting, which leaves the albuterol products.
 source = "ATC R03AC, selective beta-2 agonists for inhalation, short-acting ingredients only"

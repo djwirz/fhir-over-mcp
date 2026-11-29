@@ -24,7 +24,7 @@ FHIR over MCP is a small MCP server that gives an agent a narrow, read-only, cit
 4. The eval report: the suite's score per model, with spread, cost and latency, and the unsupported-claim count.
 5. One agent run's trace, from the model call through each tool call to the FHIR requests.
 
-That sequence is the README GIF and the case study.
+That sequence is the README's GIFs and the case study.
 
 ### Why this is worth building (portfolio framing)
 It shows Python for a real service, the Model Context Protocol from both sides (a server, and a client driving it in tests and evals), FHIR R4 resources and search, an agent built on the Claude API with tool use, and an eval suite that holds up to scrutiny: code-derived ground truth, deterministic grading first, errors kept apart from wrong answers, spread across runs. It's also the data and evals layer for the next project, Respiratory view. The design draws only on public FHIR, SMART and MCP material.
@@ -195,7 +195,7 @@ The invariants (checked by the tests and by every eval run):
 `docker compose up` brings up HAPI FHIR; `uv run fhir-over-mcp cohort load` loads the cohort; `uv run fhir-over-mcp serve` runs the server over stdio. A `.mcp.json` example connects Claude Code to it. Paid eval runs need `ANTHROPIC_API_KEY` in `.env`.
 
 ## 11. Acceptance criteria (v1 "done", depth 3)
-1. **Usable:** Claude Code connects to the server over stdio and answers questions about cohort patients with refs. The deployed server answers over HTTP. A GIF of this is in the README.
+1. **Usable:** Claude Code connects to the server over stdio and answers questions about cohort patients with refs. The deployed server answers over HTTP. GIFs in the README show the key user flows (the sequence in §1) and how it works.
 2. **Measured:** a full eval run for at least two models, with spread across repetitions, unsupported claims, refusals, errors, cost and latency, is in the README. The oracle and null results are shown beside it.
 3. **Scoped:** the scoping tests pass, and no eval run has a leak or a `dropped` guard event (`refused` is expected in out-of-scope cases).
 4. **Tests and CI:** every automated category in §10 runs on each PR. Deploys come only from `main`.
@@ -216,7 +216,7 @@ Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system 
 4. **The eval without a model:** the ground-truth generator, the case set (every type in §5), the scorers, the citation check, `results.jsonl` / `errors.jsonl` / trajectories, and the oracle and null runs in CI. A hand-verified sample of cases (`evals/hand-check.md`).
 5. **The agent and the first real runs:** the harness on the Claude API, structured answers, retries and cost caps, the instruction-like-text case (§9), the judge and its calibration against hand labels, then the first runs for two models with repetitions. The README table.
 6. **Deploy and observe:** budget alarm first, then Streamable HTTP, access control, the host, deploy on merge and a smoke test; OpenTelemetry traces across agent, server and FHIR; metrics, alerts (each fired once) and the runbook.
-7. **Demo polish:** the README GIF, the trace screenshot, the eval chart, the SMART sandbox run if there's time, and case-study notes.
+7. **Demo polish:** README GIFs of the key user flows (an answer with its references, "the record doesn't show that", a bound server refusing another patient, the eval run) and of anything that shows how it works in an interesting way, the trace screenshot, the eval chart, the SMART sandbox run if there's time, and case-study notes.
 
 ## 13. Open questions (settle before slice 1 unless noted)
 1. **Cohort size and shape. Settled in slice 1: [ADR 0007](adr/0007-cohort-composition.md); now owned by synthetic-cohort ([ADR 0008](adr/0008-cohort-moved-to-synthetic-cohort.md)).** Big enough for varied cases and a fair share of asthma and COPD patients, small enough to commit and load fast. Recommendation: a few dozen patients, with Synthea's settings pushed toward respiratory conditions, and a check on bundle size before committing. Verify the asthma and COPD modules first (build-plan backlog). Decide in slice 1.

@@ -93,3 +93,12 @@ def test_the_answer_key_never_imports_the_server_or_the_fhir_client() -> None:
                 modules = [a.name for a in node.names]
             for module in modules:
                 assert not any(module == f or module.startswith(f + ".") for f in forbidden), name
+
+
+def test_a_classify_question_never_names_a_drug_it_is_asking_for() -> None:
+    """Otherwise the agent finds a name instead of classifying anything."""
+    asked = [c for c in cases.load_cases() if c.query.codelist]
+    assert asked
+    drugs = ("albuterol", "budesonide", "fluticasone", "beclomethasone", "salmeterol")
+    for case in asked:
+        assert not any(d in case.question.lower() for d in drugs), case.id

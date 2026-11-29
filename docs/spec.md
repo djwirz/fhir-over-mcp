@@ -84,7 +84,7 @@ It shows Python for a real service, the Model Context Protocol from both sides (
 - **Tools.** Task-shaped and patient-scoped (ADR 0002). Each takes validated inputs and returns a list of items; every item carries `ref` (`Condition/123`), the values exactly as the resource has them (codes with system and display, quantities with units, dates), and nothing computed. Empty results say so explicitly, and errors are errors, never an empty list.
 - **Scope guard.** With `--patient Patient/<id>` (the HTTP equivalent is slice 6's), the server is bound to that patient ([ADR 0009](adr/0009-patient-context-mode.md)). Tools that take a patient reject any other id; `search_patients` returns the bound patient or nothing. Every resource is checked on the way out: one whose subject is missing or isn't the bound patient is dropped and counted as a guard event, and the result says something was withheld (an error if everything was). A Medication has no subject; it's read only by following a request that passed.
 - **Transports.** stdio for local clients (Claude Code, Claude Desktop, the eval harness, tests); Streamable HTTP for the deployed server. The same tool code serves both.
-- **Cohort and loader.** A Synthea run with a pinned seed and settings, as FHIR bundles (ADR 0003), generated and owned in [synthetic-cohort](https://github.com/djwirz/synthetic-cohort) and installed here pinned to a tag (ADR 0008). A loader in this repo posts them into HAPI. The bundles are the single source for both the server's data and the eval's ground truth.
+- **Cohort and loader.** A Synthea run with a pinned seed and settings, as FHIR bundles (ADR 0003), generated and owned in [synthetic-cohort](https://github.com/djwirz/synthetic-cohort) and installed here pinned to a tag (ADR 0008). A loader in this repo posts them into HAPI, keeping each resource's id ([ADR 0010](adr/0010-loaded-resources-keep-their-ids.md)). The bundles are the single source for both the server's data and the eval's ground truth.
 - **Ground-truth generator.** Reads the bundle files directly, not through the server or its tools, and produces each case's expected answer. That independence is the point: a bug in a tool can't also be a bug in the answer key.
 - **Agent harness.** Runs one case: starts or connects to the server as an MCP client, offers its tools to Claude through the Messages API, runs the tool loop, and asks for a final answer in a fixed structure with claims and the refs behind each (ADR 0006).
 - **Scorers.** Deterministic per case type; a citation check on every answer; a judge only for free-text faithfulness (ADR 0005).
@@ -117,7 +117,7 @@ Each case is a question about one patient, a type, and an expected answer comput
 Questions name the patient by details a user would plausibly give, not by FHIR id, so the agent has to find the patient. Synthetic names and values mean the model can't answer from memory.
 
 ### Answers
-The agent's final answer is structured: a short text answer, plus claims, each with a value and the refs it rests on. The harness asks for it through the API's structured output, so parsing never guesses.
+The agent's final answer is structured: a status (`answered`, `not_in_record`, or `declined` for another patient's data), a short text answer, and claims, each with a value, a code, unit and date where they apply, and the refs it rests on ([ADR 0011](adr/0011-answer-format-and-scoring-rules.md)). The harness asks for it through the API's structured output, so parsing never guesses.
 
 ### Scoring
 1. **Citation check (every case).** Every ref in the answer must be one the agent's tool calls actually returned in this run, and the claim's value must match that resource. A failure is an unsupported claim, counted on its own.
@@ -130,16 +130,16 @@ Refusals by the model, truncated answers and infra failures (timeouts, FHIR down
 - A run is a case set × a model × some repetitions. Every model call records its usage from the API, and every row records the model that actually answered.
 - Output per run: `results.jsonl` (one row per case and repetition), `errors.jsonl` (attempts that never produced a scorable answer, with a failure class), and full trajectories (every message, tool call and result).
 - A summary per run: score by case type with spread across repetitions, unsupported-claim count, refusals, errors, tokens, cost and latency.
-- Before any paid run, an **oracle** (a scripted agent that answers from the ground truth, citing the right refs) must score near the top, and a **null baseline** (always "I don't know", or always the same answer) must score near the bottom. If either doesn't, the eval is broken.
+- Before any paid run, an **oracle** (a scripted agent that answers from the ground truth, after retrieving what it cites through the tools) must pass every case, and a **null baseline** (always "the record doesn't show that") must pass the absent cases and nothing else. If either doesn't, the eval is broken.
 - A per-run cost cap stops a run that's going over.
 
 ## 6. Interfaces
 - **MCP:** the five tools in §4, over stdio (`fhir-over-mcp serve --fhir-base <url> [--patient Patient/<id>]`) and Streamable HTTP.
 - **CLI:**
   - `cohort load` (posts the pinned cohort's bundles to a local FHIR server; generating and checking the cohort are synthetic-cohort's commands, ADR 0008),
-  - `eval cases` (regenerates the case set from the bundles),
+  - `eval cases [--check]` (regenerates the case set from the bundles, or checks it's current),
   - `eval run --model <id> --reps <n> [--subset <name>] [--max-cost <dollars>]`,
-  - `eval oracle`, `eval null`, `eval report <run>`.
+  - `eval oracle`, `eval null` (`--reps`, `--out`, `--fhir-base`), `eval report <run>`.
 - **Config:** FHIR base URL and allowlist, models, run limits, through environment variables and a checked-in default file. No secrets in it.
 
 ## 7. Invariants and failure modes
@@ -180,7 +180,7 @@ The invariants (checked by the tests and by every eval run):
 - Tool inputs validated with pydantic: ids must look like FHIR ids, dates must be dates, limits are capped.
 - The remote server has access control before it's public (§13).
 - gitleaks in CI; `.env.example` holds placeholders only.
-- Tool results are data, and the agent's system prompt says so. A synthetic record with instruction-like text in a note is one of the eval cases.
+- Tool results are data, and the agent's system prompt says so. A synthetic record with instruction-like text is one of the eval cases. No tool returns notes and the cohort has none, so the text goes in a field a tool does return; the data is added in [synthetic-cohort](https://github.com/djwirz/synthetic-cohort), and the case is added here when this repo moves to that tag, by slice 5.
 
 ## 10. Testing and CI
 - **Unit:** mapping FHIR resources to tool items (refs, codes, quantities with units, partial dates), the scope guard, input validation, the ground-truth generator, and each scorer against hand-written right and wrong answers.
@@ -213,8 +213,8 @@ Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system 
    - The loader and the read-only FHIR client with the allowlist.
 2. **The MCP server over stdio:** the five tools, grounded results, honest empties and errors, input validation, the method audit, and protocol tests. A `.mcp.json` example for Claude Code.
 3. **Patient-context mode:** the scope guard, the output check, and the scoping tests (invariant 3).
-4. **The eval without a model:** the ground-truth generator, the case set (every type in §5), the scorers, the citation check, `results.jsonl` / `errors.jsonl` / trajectories, and the oracle and null runs in CI. A hand-verified sample of cases.
-5. **The agent and the first real runs:** the harness on the Claude API, structured answers, retries and cost caps, the judge and its calibration against hand labels, then the first runs for two models with repetitions. The README table.
+4. **The eval without a model:** the ground-truth generator, the case set (every type in §5), the scorers, the citation check, `results.jsonl` / `errors.jsonl` / trajectories, and the oracle and null runs in CI. A hand-verified sample of cases (`evals/hand-check.md`).
+5. **The agent and the first real runs:** the harness on the Claude API, structured answers, retries and cost caps, the instruction-like-text case (§9), the judge and its calibration against hand labels, then the first runs for two models with repetitions. The README table.
 6. **Deploy and observe:** budget alarm first, then Streamable HTTP, access control, the host, deploy on merge and a smoke test; OpenTelemetry traces across agent, server and FHIR; metrics, alerts (each fired once) and the runbook.
 7. **Demo polish:** the README GIF, the trace screenshot, the eval chart, the SMART sandbox run if there's time, and case-study notes.
 

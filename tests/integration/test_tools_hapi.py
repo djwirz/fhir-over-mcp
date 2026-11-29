@@ -1,8 +1,8 @@
 """The five tools against HAPI loaded with the cohort.
 
 Expected values come from the bundle files, never from the server (the habit invariant 6 needs).
-HAPI assigns its own ids, so results are matched on recorded content (codes, dates, values), and
-every returned ref is read back from HAPI to check it really is that resource.
+Results are matched on recorded content (codes, dates, values), and every returned ref is read
+back from HAPI to check it really is that resource.
 """
 
 from __future__ import annotations

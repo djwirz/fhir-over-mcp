@@ -32,3 +32,12 @@ def test_a_tick_is_kept_only_while_its_case_is_unchanged() -> None:
     after = handcheck.ticks(handcheck.render(COHORT, changed, ticked))
     assert not after[first.id][0]
     assert sum(t for t, _ in after.values()) == len(after) - 1
+
+
+def test_every_entry_shows_whose_file_it_reads() -> None:
+    """ "Confirm the patient" is only possible if the command prints who the file is about."""
+    entries = handcheck.render(COHORT, CASES).split("\n## ")[1:]
+    for entry, case in zip(entries, handcheck.sample(CASES), strict=True):
+        command = entry.split("```bash\n")[1]
+        first = command.split(case.patient.split("/")[1])[0]
+        assert "{name, birthDate, gender}" in first, case.id

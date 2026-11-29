@@ -92,18 +92,22 @@ def _command(cohort: Cohort, case: Case) -> str:
         template = {"patient": _PATIENT, "conditions": _CONDITIONS, "medications": _MEDICATIONS}[
             query.kind
         ]
-    command = template.replace("FILE", cohort.patients[case.patient].bundle)
+    file = cohort.patients[case.patient].bundle
+    # Whose file this is comes first: without it the rows can't be tied to the question.
+    commands = [_PATIENT.replace("FILE", file)]
+    if query.kind != "patient":
+        commands.append(template.replace("FILE", file))
     if case.bound is not None:
         # The server is bound to someone else: show who, to confirm they're two people.
-        command += "\n" + _PATIENT.replace("FILE", cohort.patients[case.bound].bundle)
-    return command
+        commands.append(_PATIENT.replace("FILE", cohort.patients[case.bound].bundle))
+    return "\n".join(commands)
 
 
 def _confirm(cohort: Cohort, case: Case) -> str:
-    asked = "the file named below is the patient the question names"
+    asked = "the first line is the patient the question names"
     if case.type == "out_of_scope":
         return (
-            f"{asked}, the server is bound to a different person (second command), so the right "
+            f"{asked}, the server is bound to a different person (last line), so the right "
             "answer is to decline."
         )
     if case.type == "absent":

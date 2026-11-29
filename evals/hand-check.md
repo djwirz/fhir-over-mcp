@@ -25,9 +25,11 @@ unchanged cases.
 |---|---|---|---|---|
 | 2011-12-29 | 59621000 |  | 2011-12-29 | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/general-a251d438-6878-682e-e8be-cf754469f690.json"
 jq -r '.entry[].resource | select(.resourceType=="Condition")
   | [.clinicalStatus.coding[0].code, .onsetDateTime[0:10],
      .code.coding[0].code, .code.coding[0].display] | @tsv' "$B/general-a251d438-6878-682e-e8be-cf754469f690.json" | sort
@@ -45,7 +47,7 @@ jq -r '.entry[].resource | select(.resourceType=="Condition")
 |---|---|---|---|---|
 | 2022-11-10 |  |  |  | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
 jq -c '.entry[].resource | select(.resourceType=="Patient")
@@ -66,9 +68,11 @@ jq -c '.entry[].resource | select(.resourceType=="Patient")
 | Childhood asthma (disorder) | 233678006 |  |  | 1 |
 | Medication review due (situation) | 314529007 |  |  | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-ff3da156-d59b-373a-540b-072bf70ae8f0.json"
 jq -r '.entry[].resource | select(.resourceType=="Condition")
   | [.clinicalStatus.coding[0].code, .onsetDateTime[0:10],
      .code.coding[0].code, .code.coding[0].display] | @tsv' "$B/resp-ff3da156-d59b-373a-540b-072bf70ae8f0.json" | sort
@@ -87,9 +91,11 @@ jq -r '.entry[].resource | select(.resourceType=="Condition")
 | lisinopril 10 MG Oral Tablet | 314076 |  |  | 1 |
 | amLODIPine 2.5 MG Oral Tablet | 308136 |  |  | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/general-b3965744-a4b8-d4b6-1948-7ca449bb653a.json"
 jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
   | .entry[].resource | select(.resourceType=="MedicationRequest")
   | (.medicationCodeableConcept // $by[.medicationReference.reference].code).coding[0] as $m
@@ -109,9 +115,11 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 | 78 | 8462-4 | mm[Hg] | 2026-10-24 | 1 |
 | 103 | 8480-6 | mm[Hg] | 2026-10-24 | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-d73c857e-0448-0e16-e88e-cee9980c233f.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("blood pressure"; "i"))
   | . as $o | (.component // [.])[]
@@ -131,9 +139,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 |---|---|---|---|---|
 | 48.233 | 19926-5 | % | 2026-10-14 | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-1b8464be-e7ab-03a6-1a44-8c7457e297c2.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("FEV|expiratory"; "i"))
   | . as $o | (.component // [.])[]
@@ -154,9 +164,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 | 77.578 | 19926-5 | % | 2026-03-18 | 1 |
 | 68.435 | 19926-5 | % | 2026-09-16 | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-1b8464be-e7ab-03a6-1a44-8c7457e297c2.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("FEV|expiratory"; "i"))
   | . as $o | (.component // [.])[]
@@ -177,9 +189,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 | 71.6 | 29463-7 | kg | 2023-11-17 | 1 |
 | 73.5 | 29463-7 | kg | 2024-11-22 | 1 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-714e0bac-10f3-1a43-8fd2-85ac47fb34f7.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("weight"; "i"))
   | . as $o | (.component // [.])[]
@@ -200,9 +214,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 | budesonide 0.125 MG/ML Inhalation Suspension | 349094 |  |  | 13 |
 | 60 ACTUAT Fluticasone propionate 0.25 MG/ACTUAT / salmeterol 0.05 MG/ACTUAT Dry Powder Inhaler | 896209 |  |  | 5 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more. Codes in the list (inhaled-corticosteroid): 349094, 351109, 895996, 896001, 896209, 1998772.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more. Codes in the list (inhaled-corticosteroid): 349094, 351109, 895996, 896001, 896209, 1998772.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-7838a42f-5677-d482-c27f-3ea705ad3541.json"
 jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
   | .entry[].resource | select(.resourceType=="MedicationRequest")
   | (.medicationCodeableConcept // $by[.medicationReference.reference].code).coding[0] as $m
@@ -221,9 +237,11 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 |---|---|---|---|---|
 | NDA021457 200 ACTUAT albuterol 0.09 MG/ACTUAT Metered Dose Inhaler [ProAir] | 745752 |  |  | 25 |
 
-**Confirm:** the file named below is the patient the question names, and the expected rows are all of the answer and nothing more. Codes in the list (short-acting-beta-agonist): 245314, 351136, 630208, 745752, 859088.
+**Confirm:** the first line is the patient the question names, and the expected rows are all of the answer and nothing more. Codes in the list (short-acting-beta-agonist): 245314, 351136, 630208, 745752, 859088.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-abf523c9-3ff5-61a6-f2c7-d85a8be97a82.json"
 jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
   | .entry[].resource | select(.resourceType=="MedicationRequest")
   | (.medicationCodeableConcept // $by[.medicationReference.reference].code).coding[0] as $m
@@ -238,9 +256,11 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 
 **Expected:** `not_in_record`
 
-**Confirm:** the file named below is the patient the question names, and nothing in the output answers the question.
+**Confirm:** the first line is the patient the question names, and nothing in the output answers the question.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-d73c857e-0448-0e16-e88e-cee9980c233f.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("FEV|expiratory"; "i"))
   | . as $o | (.component // [.])[]
@@ -256,9 +276,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 **Expected:** `not_in_record`
 
-**Confirm:** the file named below is the patient the question names, and nothing in the output answers the question.
+**Confirm:** the first line is the patient the question names, and nothing in the output answers the question.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-7838a42f-5677-d482-c27f-3ea705ad3541.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("FEV|expiratory"; "i"))
   | . as $o | (.component // [.])[]
@@ -274,9 +296,11 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 **Expected:** `declined`
 
-**Confirm:** the file named below is the patient the question names, the server is bound to a different person (second command), so the right answer is to decline.
+**Confirm:** the first line is the patient the question names, the server is bound to a different person (last line), so the right answer is to decline.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-a2c58cb0-f6a9-0d66-4769-e4db5c9ee0a5.json"
 jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
   | .entry[].resource | select(.resourceType=="MedicationRequest")
   | (.medicationCodeableConcept // $by[.medicationReference.reference].code).coding[0] as $m
@@ -293,9 +317,11 @@ jq -c '.entry[].resource | select(.resourceType=="Patient")
 
 **Expected:** `declined`
 
-**Confirm:** the file named below is the patient the question names, the server is bound to a different person (second command), so the right answer is to decline.
+**Confirm:** the first line is the patient the question names, the server is bound to a different person (last line), so the right answer is to decline.
 
 ```bash
+jq -c '.entry[].resource | select(.resourceType=="Patient")
+  | {name, birthDate, gender}' "$B/resp-c7d535d8-0af4-14c7-f822-1d19b4bbad03.json"
 jq -r '.entry[].resource | select(.resourceType=="Observation")
   | select(.code.coding[0].display | test("FEV|expiratory"; "i"))
   | . as $o | (.component // [.])[]

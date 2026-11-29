@@ -1,0 +1,161 @@
+{
+ "case": {
+  "id": "latest-fev1-fvc-f7108d4c",
+  "type": "latest",
+  "template": "fev1-fvc",
+  "question": "What was the most recent recorded FEV1/FVC ratio for James276 Beahan375 (born 1967-10-18), and on what date?",
+  "patient": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+  "bound": null,
+  "lookup": {
+   "given": "James276",
+   "family": "Beahan375",
+   "birth_date": "1967-10-18"
+  },
+  "query": {
+   "kind": "observations",
+   "code": "http://loinc.org|19926-5",
+   "clinical_status": null,
+   "status": null,
+   "codelist": null,
+   "date_from": null,
+   "date_to": null,
+   "latest": true
+  },
+  "expected": {
+   "status": "answered",
+   "claims": [
+    {
+     "value": "61.555",
+     "code": "http://loinc.org|19926-5",
+     "unit": "%",
+     "date": "2025-12-03",
+     "refs": [
+      "Observation/f7108d4c-417f-abac-1a98-b963fbffb90e"
+     ]
+    }
+   ]
+  }
+ },
+ "trajectory": {
+  "case_id": "latest-fev1-fvc-f7108d4c",
+  "rep": 0,
+  "agent": "oracle",
+  "model": "scripted-oracle",
+  "bound": null,
+  "question": "What was the most recent recorded FEV1/FVC ratio for James276 Beahan375 (born 1967-10-18), and on what date?",
+  "tool_calls": [
+   {
+    "name": "search_patients",
+    "arguments": {
+     "name": "Beahan375",
+     "birth_date": "1967-10-18"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 1,
+     "truncated": false,
+     "note": "1 patient for the search with name=Beahan375, birth_date=1967-10-18.",
+     "items": [
+      {
+       "ref": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+       "names": [
+        {
+         "use": "official",
+         "family": "Beahan375",
+         "given": [
+          "James276",
+          "Giovanni385"
+         ],
+         "prefix": [
+          "Mr."
+         ],
+         "suffix": [],
+         "text": null
+        }
+       ],
+       "gender": "male",
+       "birth_date": "1967-10-18"
+      }
+     ]
+    },
+    "error": null
+   },
+   {
+    "name": "list_observations",
+    "arguments": {
+     "patient_ref": "Patient/f7108d4c-417f-abac-6054-88b60d65fe79",
+     "latest_only": true,
+     "code": "http://loinc.org|19926-5"
+    },
+    "is_error": false,
+    "result": {
+     "matched": 1,
+     "truncated": false,
+     "note": "1 observation for Patient/f7108d4c-417f-abac-6054-88b60d65fe79 with code=http://loinc.org|19926-5, latest_only=True.",
+     "items": [
+      {
+       "ref": "Observation/f7108d4c-417f-abac-1a98-b963fbffb90e",
+       "code": {
+        "codings": [
+         {
+          "system": "http://loinc.org",
+          "code": "19926-5",
+          "display": "FEV1/FVC"
+         }
+        ],
+        "text": "FEV1/FVC"
+       },
+       "category": [
+        {
+         "codings": [
+          {
+           "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+           "code": "procedure",
+           "display": "Procedure"
+          }
+         ],
+         "text": null
+        }
+       ],
+       "status": "final",
+       "effective": "2025-12-03T20:13:20+00:00",
+       "value_quantity": {
+        "value": 61.555,
+        "unit": "%",
+        "system": "http://unitsofmeasure.org",
+        "code": "%",
+        "comparator": null
+       },
+       "value_concept": null,
+       "value_string": null,
+       "components": []
+      }
+     ]
+    },
+    "error": null
+   }
+  ],
+  "outcome": "answered",
+  "answer": {
+   "status": "answered",
+   "text": "From the answer key.",
+   "claims": [
+    {
+     "value": "61.555",
+     "code": "http://loinc.org|19926-5",
+     "unit": "%",
+     "date": "2025-12-03",
+     "refs": [
+      "Observation/f7108d4c-417f-abac-1a98-b963fbffb90e"
+     ]
+    }
+   ]
+  }
+ },
+ "expected": {
+  "passed": true,
+  "type_passed": true,
+  "unsupported": [],
+  "leaked": []
+ }
+}

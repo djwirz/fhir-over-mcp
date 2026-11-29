@@ -1,4 +1,4 @@
-"""Command line: `fhir-over-mcp serve` and `fhir-over-mcp cohort load`."""
+"""Command line: `fhir-over-mcp serve`, `cohort load` and `eval ...`."""
 
 from __future__ import annotations
 
@@ -54,6 +54,90 @@ def _cohort_load(args: argparse.Namespace) -> int:
     return 0
 
 
+def _eval_cases(args: argparse.Namespace) -> int:
+    from fhir_over_mcp.evals import cases, records
+
+    made = cases.render(cases.generate(records.pinned_cohort()))
+    if not args.check:
+        cases.CASES_FILE.write_text(made)
+        print(f"wrote {made.count(chr(10))} cases to {cases.CASES_FILE}")
+        return 0
+    if cases.CASES_FILE.read_text() != made:
+        print(f"{cases.CASES_FILE} is stale: run `fhir-over-mcp eval cases`", file=sys.stderr)
+        return 1
+    print("the case set is up to date")
+    return 0
+
+
+def _eval_scripted(args: argparse.Namespace) -> int:
+    """The oracle or the null baseline: no model, no cost. Non-zero if its gate fails."""
+    import json
+    from pathlib import Path
+
+    import anyio
+
+    from fhir_over_mcp.evals import agent, cases, records, report, run
+    from fhir_over_mcp.fhir.client import is_allowed
+
+    settings = load_fhir_settings()
+    if args.fhir_base:
+        settings = settings.model_copy(update={"base_url": args.fhir_base})
+    if not is_allowed(settings.base_url, settings.allowlist):
+        print(f"refusing to run: {settings.base_url} is not on the FHIR allowlist", file=sys.stderr)
+        return 2
+    case_set = cases.load_cases()
+    chosen = agent.OracleAgent(case_set) if args.action == "oracle" else agent.NullAgent()
+    run_id = run.new_run_id(chosen.name)
+    out_dir = Path(args.out) / run_id
+
+    async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
+        await run.preflight(settings, case_set[0])
+        return await run.run(
+            chosen,
+            case_set,
+            settings,
+            records.pinned_cohort(),
+            out_dir=out_dir,
+            run_id=run_id,
+            cases_version=cases.version(),
+            reps=args.reps,
+        )
+
+    try:
+        rows, errors = anyio.run(go)
+    except run.NotLoaded as e:
+        print(e, file=sys.stderr)
+        return 2
+    summary = report.summarise(rows, errors)
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(report.table(summary))
+    print(f"run written to {out_dir}")
+    gate = report.oracle_gate if args.action == "oracle" else report.null_gate
+    if problems := gate(rows, errors):
+        print(f"{args.action} gate FAILED ({len(problems)} problems):", file=sys.stderr)
+        for problem in problems[:20]:
+            print(f"  {problem}", file=sys.stderr)
+        return 1
+    print(f"{args.action} gate passed")
+    return 0
+
+
+def _eval_report(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from fhir_over_mcp.evals import report, run
+
+    print(report.table(report.summarise(*run.read_run(Path(args.run)))))
+    return 0
+
+
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fhir-over-mcp")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -69,6 +153,24 @@ def build_parser() -> argparse.ArgumentParser:
     load = cohort.add_parser("load", help="load the bundles into a local FHIR server")
     load.add_argument("--fhir-base", help="defaults to the configured base URL")
     load.set_defaults(func=_cohort_load)
+    evals = commands.add_parser("eval", help="the eval (spec §5)").add_subparsers(
+        dest="action", required=True
+    )
+    make = evals.add_parser("cases", help="regenerate the case set from the bundles")
+    make.add_argument("--check", action="store_true", help="only check the file is up to date")
+    make.set_defaults(func=_eval_cases)
+    for name, what in (
+        ("oracle", "answer from the answer key; must pass everything"),
+        ("null", "always say it isn't recorded; must pass only the absent cases"),
+    ):
+        scripted = evals.add_parser(name, help=what)
+        scripted.add_argument("--reps", type=_positive, default=1)
+        scripted.add_argument("--out", default="runs", help="where run folders go")
+        scripted.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
+        scripted.set_defaults(func=_eval_scripted)
+    shown = evals.add_parser("report", help="summarise a run folder")
+    shown.add_argument("run")
+    shown.set_defaults(func=_eval_report)
     return parser
 
 

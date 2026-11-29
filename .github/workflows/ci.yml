@@ -50,6 +50,9 @@ jobs:
           done
           echo "HAPI did not start" >&2; exit 1
       - run: uv run pytest -m integration
+      # The eval's controls (spec §5): no model, no cost. Either gate failing fails the job.
+      - run: uv run fhir-over-mcp eval oracle
+      - run: uv run fhir-over-mcp eval null
 
   gitleaks:
     name: Secret scan

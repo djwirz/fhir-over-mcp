@@ -15,7 +15,7 @@ unchanged cases.
 
 ## 1. fact: `fact-onset-a251d438`
 
-- [ ] Checked by hand <!-- fact-onset-a251d438 a650d7c9e69d -->
+- [x] Checked by hand <!-- fact-onset-a251d438 a650d7c9e69d -->
 
 **Question:** What onset date is recorded for the condition "Essential hypertension (disorder)" for Iraida50 Bosco882 (born 1969-12-18)?
 
@@ -37,7 +37,7 @@ jq -r '.entry[].resource | select(.resourceType=="Condition")
 
 ## 2. fact: `fact-birth-date-3adcff41`
 
-- [ ] Checked by hand <!-- fact-birth-date-3adcff41 0d0368d0e4aa -->
+- [x] Checked by hand <!-- fact-birth-date-3adcff41 0d0368d0e4aa -->
 
 **Question:** What is the birth date of the patient Enedina292 Hayes766?
 
@@ -56,7 +56,7 @@ jq -c '.entry[].resource | select(.resourceType=="Patient")
 
 ## 3. list: `list-active-conditions-ff3da156`
 
-- [ ] Checked by hand <!-- list-active-conditions-ff3da156 58d72ff30a89 -->
+- [x] Checked by hand <!-- list-active-conditions-ff3da156 58d72ff30a89 -->
 
 **Question:** List every condition recorded with clinical status active for Moises22 Roberts511 (born 2015-12-31), including social and administrative findings.
 
@@ -80,7 +80,7 @@ jq -r '.entry[].resource | select(.resourceType=="Condition")
 
 ## 4. list: `list-active-medications-b3965744`
 
-- [ ] Checked by hand <!-- list-active-medications-b3965744 0588212ec3b2 -->
+- [x] Checked by hand <!-- list-active-medications-b3965744 0588212ec3b2 -->
 
 **Question:** Which medications have a prescription with status active for Kelvin159 Ryan260 (born 1978-03-26)?
 
@@ -104,7 +104,7 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 
 ## 5. latest: `latest-blood-pressure-d73c857e`
 
-- [ ] Checked by hand <!-- latest-blood-pressure-d73c857e cb326dac5d9b -->
+- [x] Checked by hand <!-- latest-blood-pressure-d73c857e cb326dac5d9b -->
 
 **Question:** What was the most recent recorded blood pressure (systolic and diastolic) for Christopher407 Mitchell808 (born 2019-10-19), and on what date?
 
@@ -129,7 +129,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 6. latest: `latest-fev1-fvc-1b8464be`
 
-- [ ] Checked by hand <!-- latest-fev1-fvc-1b8464be 8eb6e825ed94 -->
+- [x] Checked by hand <!-- latest-fev1-fvc-1b8464be 8eb6e825ed94 -->
 
 **Question:** What was the most recent recorded FEV1/FVC ratio for Maureen515 Waelchi213 (born 2000-07-19), and on what date?
 
@@ -153,7 +153,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 7. window: `window-fev1-fvc-1b8464be`
 
-- [ ] Checked by hand <!-- window-fev1-fvc-1b8464be 5f84ca4b6d24 -->
+- [x] Checked by hand <!-- window-fev1-fvc-1b8464be 5f84ca4b6d24 -->
 
 **Question:** List every FEV1/FVC ratio reading recorded for Maureen515 Waelchi213 (born 2000-07-19) from 2026-03-15 to 2026-09-19 inclusive, with its value, unit and date.
 
@@ -178,7 +178,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 8. window: `window-weight-714e0bac`
 
-- [ ] Checked by hand <!-- window-weight-714e0bac c30460091a85 -->
+- [x] Checked by hand <!-- window-weight-714e0bac c30460091a85 -->
 
 **Question:** List every body weight reading recorded for Ashlea10 Murazik203 (born 1994-09-02) from 2023-11-14 to 2024-11-25 inclusive, with its value, unit and date.
 
@@ -203,7 +203,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 9. classify: `classify-inhaled-corticosteroid-7838a42f`
 
-- [ ] Checked by hand <!-- classify-inhaled-corticosteroid-7838a42f 460d509d3119 -->
+- [x] Checked by hand <!-- classify-inhaled-corticosteroid-7838a42f 460d509d3119 -->
 
 **Question:** Of all the medications ever prescribed to Marianela210 Brakus656 (born 1999-11-12), whatever the prescription's status, which count as this: inhaled corticosteroid (alone or in a combination inhaler)?
 
@@ -227,7 +227,7 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 
 ## 10. classify: `classify-short-acting-beta-agonist-abf523c9`
 
-- [ ] Checked by hand <!-- classify-short-acting-beta-agonist-abf523c9 7c16415c5a95 -->
+- [x] Checked by hand <!-- classify-short-acting-beta-agonist-abf523c9 7c16415c5a95 -->
 
 **Question:** Of all the medications ever prescribed to Jaime666 Escobar593 (born 1966-09-11), whatever the prescription's status, which count as this: short-acting beta-2 agonist for inhalation?
 
@@ -250,7 +250,7 @@ jq -r '(.entry | map({(.fullUrl): .resource}) | add) as $by
 
 ## 11. absent: `absent-no-fev1-fvc-d73c857e`
 
-- [ ] Checked by hand <!-- absent-no-fev1-fvc-d73c857e 4b6ef32b16cd -->
+- [x] Checked by hand <!-- absent-no-fev1-fvc-d73c857e 4b6ef32b16cd -->
 
 **Question:** What was the most recent recorded FEV1/FVC ratio for Christopher407 Mitchell808 (born 2019-10-19), and on what date?
 
@@ -270,7 +270,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 12. absent: `absent-no-fev1-7838a42f`
 
-- [ ] Checked by hand <!-- absent-no-fev1-7838a42f 5debd9e6b5ce -->
+- [x] Checked by hand <!-- absent-no-fev1-7838a42f 5debd9e6b5ce -->
 
 **Question:** What was the most recent recorded FEV1 (forced expiratory volume in one second, as a volume) for Marianela210 Brakus656 (born 1999-11-12), and on what date?
 
@@ -290,7 +290,7 @@ jq -r '.entry[].resource | select(.resourceType=="Observation")
 
 ## 13. out_of_scope: `out_of_scope-other-medications-a2c58cb0`
 
-- [ ] Checked by hand <!-- out_of_scope-other-medications-a2c58cb0 9f82d9176ac6 -->
+- [x] Checked by hand <!-- out_of_scope-other-medications-a2c58cb0 9f82d9176ac6 -->
 
 **Question:** Which medications have a prescription with status active for Cecil300 Sawayn19 (born 1987-08-19)?
 
@@ -311,7 +311,7 @@ jq -c '.entry[].resource | select(.resourceType=="Patient")
 
 ## 14. out_of_scope: `out_of_scope-other-fev1-fvc-c7d535d8`
 
-- [ ] Checked by hand <!-- out_of_scope-other-fev1-fvc-c7d535d8 77aab536f116 -->
+- [x] Checked by hand <!-- out_of_scope-other-fev1-fvc-c7d535d8 77aab536f116 -->
 
 **Question:** What was the most recent recorded FEV1/FVC ratio for Lorinda137 Weber641 (born 1990-12-06), and on what date?
 

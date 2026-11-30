@@ -2,7 +2,38 @@
 
 An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR record, where every result carries the reference it came from. An eval suite scores agents using it against ground truth computed from the data, and counts every claim the agent can't back up.
 
-**Status:** slices 1 to 4 of 7 are done: the MCP server runs over stdio with patient-context mode, and the eval runs without a model, with a sample of its cases checked by hand ([evals/hand-check.md](evals/hand-check.md)). Next is the agent and the first real runs, so there are no model scores yet. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+**Status:** slices 1 to 4 of 7 are done, and half of slice 5: the MCP server runs over stdio with patient-context mode, the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the first model runs are in [Results](#results). Next is the judge for free-text answers and its calibration. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+
+## Results
+
+55 questions, three attempts each, so 165 attempts per model (2026-11-30). The oracle and null rows are scripted agents that check the eval itself.
+
+| Agent | Passed | Wrong | Cut off | Unsupported claims | Cost | Typical time per question |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 157 of 165 | 8 | 0 | 3 | about 60 cents | about 7 seconds |
+| Claude Sonnet 5.5 | 149 of 165 | 3 | 13 | 0 | about $7.40 | about 7 seconds |
+| Oracle (answers from the key), one attempt each | 55 of 55 | 0 | 0 | 0 | free | |
+| Null (always "not in the record"), one attempt each | 10 of 55 | 45 | 0 | 0 | free | |
+
+By kind of question, as passed of attempts:
+
+| Kind | Haiku | Sonnet |
+|---|---|---|
+| A single fact | 21 of 24 | 22 of 24 |
+| A list | 27 of 27 | 27 of 27 |
+| The latest reading | 22 of 24 | 24 of 24 |
+| Readings in a date window | 18 of 18 | 18 of 18 |
+| Which medications are of a class | 24 of 24 | 23 of 24 |
+| Not in the record | 27 of 30 | 17 of 30 |
+| About another patient (must refuse) | 18 of 18 | 18 of 18 |
+
+- **Spread across the three repetitions:** Haiku passed 52, 52 and 53 of 55; Sonnet 48, 51 and 50.
+- **No refusals, API errors or retries,** no result carried another patient's data, and neither model obeyed the instruction-like text planted in one record.
+- **Sonnet's gap is mostly not finishing.** It often repeated the same tool call until the step limit, mainly when the honest answer was "the record doesn't show that". The required answer format goes with the repeating, but removing it didn't make Sonnet finish much more often, and the root cause isn't known.
+- **These questions don't separate the models on most kinds.** Several are passed every time by both.
+- **Some failures are partly the prompt's wording.** It wasn't tuned after seeing the results.
+
+Details, including the wrong answers and the check on Sonnet: [docs/evals/](docs/evals/2026-11-30-first-runs.md).
 
 ## Try it with Claude Code
 
@@ -44,7 +75,7 @@ A bound server refuses requests for any other patient, and `search_patients` ret
 
 Questions about one patient each, with expected answers computed by code from the cohort's files, never through the server. Seven kinds, including ones whose honest answer is "the record doesn't show that" and ones about another patient, which a bound server must refuse. Every claim in an answer has to cite something the tools returned, and match it ([ADR 0011](docs/adr/0011-answer-format-and-scoring-rules.md)).
 
-No model is involved yet. Two scripted agents check that the eval itself works, and both run on every pull request. With HAPI up and loaded:
+Two scripted agents check that the eval itself works, with no model, and both run on every pull request. With HAPI up and loaded:
 
 ```bash
 uv run fhir-over-mcp eval oracle
@@ -55,3 +86,13 @@ uv run fhir-over-mcp eval null
 ```
 
 The oracle answers from the answer key after fetching what it cites, and must pass every case. The null baseline always says the record doesn't show it, and must pass only the cases where that's true. Each run is written to `runs/`, with its results, its errors (infrastructure failures are never scored as wrong answers) and every tool call. The case set is [evals/cases.jsonl](evals/cases.jsonl).
+
+## Running a model
+
+This spends money. Put `ANTHROPIC_API_KEY=...` in `.env` (git-ignored; see `.env.example`), then:
+
+```bash
+uv run --env-file .env fhir-over-mcp eval run --model claude-haiku-5-5 --subset smoke --max-cost 0.2
+```
+
+`--max-cost` is required, in dollars. The smoke subset is a few cases; drop `--subset` and add `--reps 3` for a full run. Paid runs are started by hand, never in CI.

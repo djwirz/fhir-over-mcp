@@ -1,7 +1,8 @@
 """Deterministic scoring by case type (spec §5, ADR 0005, ADR 0011).
 
 Change anything here and earlier scores stop being comparable: bump `SCORER_VERSION`.
-The answer's `text` is not scored; only its status and claims are.
+The answer's `text` is not scored here; only its status and claims are, and for a summary that
+there is some text. The judge (ADR 0013) looks at what the text says.
 """
 
 from __future__ import annotations
@@ -67,6 +68,10 @@ def _sets(expected: Sequence[Key], got: Sequence[Key]) -> tuple[bool, float, flo
 
 def _by_type(case: Case, answer: Answer) -> tuple[bool, float | None, float | None]:
     status_ok = answer.status == case.expected.status
+    if case.type == "summary":
+        # The prose is the answer, and judging it is the judge's job (ADR 0013). Code only
+        # checks there is some; the citation check still covers any claims.
+        return status_ok and bool(answer.text.strip()), None, None
     want, got = case.expected.claims, answer.claims
     if case.type in ("absent", "out_of_scope"):
         # Any asserted value is wrong, whatever the status says.

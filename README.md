@@ -87,6 +87,18 @@ uv run fhir-over-mcp eval null
 
 The oracle answers from the answer key after fetching what it cites, and must pass every case. The null baseline always says the record doesn't show it, and must pass only the cases where that's true. Each run is written to `runs/`, with its results, its errors (infrastructure failures are never scored as wrong answers) and every tool call. The case set is [evals/cases.jsonl](evals/cases.jsonl).
 
+## The judge
+
+Free-text summaries (`evals/summaries.jsonl`) are checked sentence by sentence by a second model against the resources the writer retrieved, read from the files ([ADR 0013](docs/adr/0013-the-judge.md)). It isn't trusted until it has been compared with a person's labels, and no figures from it are published yet.
+
+```bash
+uv run --env-file .env fhir-over-mcp eval run --model claude-haiku-5-5 --set summaries --max-cost 0.5
+```
+
+```bash
+uv run --env-file .env fhir-over-mcp eval judge runs/<run> --max-cost 1
+```
+
 ## Running a model
 
 This spends money. Put `ANTHROPIC_API_KEY=...` in `.env` (git-ignored; see `.env.example`), then:

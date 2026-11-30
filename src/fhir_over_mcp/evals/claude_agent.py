@@ -32,7 +32,7 @@ MAX_TURNS = 10
 EFFORT = "medium"
 
 # Errors that would repeat on every attempt: stop the run rather than record hundreds of them.
-_FATAL = (
+FATAL_ERRORS = (
     anthropic.AuthenticationError,
     anthropic.PermissionDeniedError,
     anthropic.PaymentRequiredError,
@@ -131,18 +131,10 @@ class ClaudeAgent:
         }
         try:
             raw = await self._client.messages.with_raw_response.create(**request)
-        except _FATAL as e:
+        except FATAL_ERRORS as e:
             raise FatalRunError(f"{type(e).__name__}: {e.message}") from e
         response: anthropic.types.Message = await raw.parse()
-        usage = {
-            key: getattr(response.usage, key) or 0
-            for key in (
-                "input_tokens",
-                "output_tokens",
-                "cache_creation_input_tokens",
-                "cache_read_input_tokens",
-            )
-        }
+        usage = pricing.usage_of(response.usage)
         # Count the money before anything else can go wrong.
         spent = pricing.cost(self.model, usage)
         self._budget.add(spent)

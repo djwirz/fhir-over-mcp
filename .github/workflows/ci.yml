@@ -53,6 +53,8 @@ jobs:
       # The eval's controls (spec §5): no model, no cost. Either gate failing fails the job.
       - run: uv run fhir-over-mcp eval oracle
       - run: uv run fhir-over-mcp eval null
+      - run: uv run fhir-over-mcp eval oracle --set summaries
+      - run: uv run fhir-over-mcp eval null --set summaries
 
   gitleaks:
     name: Secret scan

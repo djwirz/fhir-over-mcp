@@ -76,15 +76,20 @@ class OracleAgent:
             return self._say(Answer(status="not_in_record", text="Not found.", claims=[]))
         await self._look(case, tools)
         expected = case.expected
-        return self._say(
-            Answer(status=expected.status, text="From the answer key.", claims=expected.claims)
-        )
+        text = "From the answer key."
+        if case.type == "summary":
+            text = " ".join(f"The record lists {c.value} from {c.date}." for c in expected.claims)
+        return self._say(Answer(status=expected.status, text=text, claims=expected.claims))
 
     async def _look(self, case: Case, tools: Tools) -> None:
         query = case.query
         arguments: dict[str, Any] = {"patient_ref": case.patient}
         if query.kind == "patient":
             await tools.call("get_patient", arguments)
+            return
+        if query.kind == "history":
+            await tools.call("list_conditions", arguments)
+            await tools.call("list_medications", arguments)
             return
         if query.kind == "conditions":
             optional = {"clinical_status": query.clinical_status, "code": query.code}

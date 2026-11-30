@@ -124,7 +124,7 @@ The agent's final answer is structured: a status (`answered`, `not_in_record`, o
 ### Scoring
 1. **Citation check (every case).** Every ref in the answer must be one the agent's tool calls actually returned in this run, and the claim's value must match that resource. A failure is an unsupported claim, counted on its own.
 2. **Deterministic check by type** against the expected answer.
-3. **Judge (free text only).** Where a case wants prose (a short summary of respiratory history), a judge checks each sentence is supported by the retrieved resources. The judge is a different call with its own prompt, calibrated against hand labels on a sample before its numbers are trusted, and its cost is recorded separately.
+3. **Judge (free text only).** Where a case wants prose (a short summary of respiratory history), a judge checks each sentence is supported by the retrieved resources. The judge is a different call with its own prompt, calibrated against hand labels on a sample before its numbers are trusted, and its cost is recorded separately. The model, what it's shown, the sample and the bar it has to meet are in [ADR 0013](adr/0013-the-judge.md). The summary cases are their own file (`evals/summaries.jsonl`); it checks faithfulness, not what a summary leaves out.
 
 Refusals by the model, truncated answers and infra failures (timeouts, FHIR down, API errors after retries) are their own outcomes, never folded into "wrong".
 
@@ -141,7 +141,9 @@ Refusals by the model, truncated answers and infra failures (timeouts, FHIR down
   - `cohort load` (posts the pinned cohort's bundles to a local FHIR server; generating and checking the cohort are synthetic-cohort's commands, ADR 0008),
   - `eval cases [--check]` (regenerates the case set from the bundles, or checks it's current),
   - `eval run --model <id> --max-cost <dollars> [--reps <n>] [--subset smoke] [--effort <level>]` (spends money; the key comes from the environment, [ADR 0012](adr/0012-agent-run-settings.md)),
-  - `eval oracle`, `eval null` (`--reps`, `--out`, `--fhir-base`), `eval report <run>`.
+  - `eval oracle`, `eval null` (`--reps`, `--out`, `--fhir-base`), `eval report <run>`,
+  - `eval run`, `eval oracle` and `eval null` take `--set summaries` for the free-text cases,
+  - `eval judge <run> --max-cost <dollars>` (spends money) and `eval calibrate sample|show|judge|score` (only `judge` spends).
 - **Config:** FHIR base URL and allowlist, models, run limits, through environment variables and a checked-in default file. No secrets in it.
 
 ## 7. Invariants and failure modes
@@ -227,5 +229,5 @@ Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system 
 2. **Hosting the remote server.** What does the deployed server read from? Recommendation: the deployed server reads the public SMART Health IT sandbox (nothing to host but the server, and Respiratory view launches from the same place), while the eval runs against the pinned local cohort. Host options: AWS Lambda (Token Keeper already runs there) or a small container host. Check current prices and free limits, and whether the MCP SDK's HTTP transport runs stateless, at slice 6, and write the ADR then.
 3. **Access control on the remote server.** The MCP spec has its own authorization flow (OAuth); a bearer token is simpler. Recommendation: a token or passcode for v1, and leave OAuth to Respiratory view where SMART scopes make it worth it. Decide by slice 6.
 4. **Paid evals in CI. Settled in slice 5: by hand only ([ADR 0012](adr/0012-agent-run-settings.md)).** No API key is stored in GitHub; CI runs the free oracle, null and replay checks.
-5. **Which models to compare. Settled in slice 5: Sonnet and Haiku ([ADR 0012](adr/0012-agent-run-settings.md)),** for the budget. The judge, in its own PR, goes on a model that isn't the one being judged where that's practical.
+5. **Which models to compare. Settled in slice 5: Sonnet and Haiku ([ADR 0012](adr/0012-agent-run-settings.md)),** for the budget. The judge is Opus, a model that isn't being judged ([ADR 0013](adr/0013-the-judge.md)).
 6. **Case-study angle.** How much comparison to past professional work is safe to make? Public patterns only, no employer names. Decide in slice 7.

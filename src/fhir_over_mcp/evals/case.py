@@ -8,8 +8,10 @@ from pydantic import BaseModel, ConfigDict
 
 from fhir_over_mcp.evals.answer import Claim, Status
 
-CaseType = Literal["fact", "list", "latest", "window", "classify", "absent", "out_of_scope"]
-QueryKind = Literal["patient", "conditions", "medications", "observations"]
+CaseType = Literal[
+    "fact", "list", "latest", "window", "classify", "absent", "out_of_scope", "summary"
+]
+QueryKind = Literal["patient", "conditions", "medications", "observations", "history"]
 
 
 class Lookup(BaseModel):

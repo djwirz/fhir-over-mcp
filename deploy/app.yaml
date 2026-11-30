@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  fhir-over-mcp: the MCP server over HTTP on Lambda (ADR 0014). Deployed by CI from main.
+  The roles and the budget it relies on are in bootstrap.yaml.
+
+Parameters:
+  FunctionRoleArn:
+    Type: String
+  TokenSha256:
+    Type: String
+    Description: SHA-256 of the access token. The token itself is never given to AWS.
+    AllowedPattern: "[0-9a-f]{64}"
+  BoundPatient:
+    Type: String
+    Default: ""
+    Description: A Patient/<id> to bind the whole deployment to, or empty.
+  ReservedConcurrency:
+    Type: Number
+    Default: 2
+    Description: Most copies running at once, which bounds cost. -1 to reserve none.
+  AdapterLayerVersion:
+    Type: Number
+    Default: 30
+
+Conditions:
+  Bound: !Not [!Equals [!Ref BoundPatient, ""]]
+  Reserve: !Not [!Equals [!Ref ReservedConcurrency, -1]]
+
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fhir-over-mcp
+      RetentionInDays: 14
+
+  Server:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: fhir-over-mcp
+      Role: !Ref FunctionRoleArn
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: run.sh
+      Code: ../build/lambda
+      MemorySize: 512
+      Timeout: 30
+      ReservedConcurrentExecutions: !If [Reserve, !Ref ReservedConcurrency, !Ref "AWS::NoValue"]
+      Layers:
+        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:${AdapterLayerVersion}
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          AWS_LWA_PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PROTOCOL: tcp
+          # The public SMART Health IT sandbox: synthetic data, already on the allowlist.
+          FHIR_BASE_URL: https://r4.smarthealthit.org
+          MCP_TOKEN_SHA256: !Ref TokenSha256
+          MCP_PATIENT: !If [Bound, !Ref BoundPatient, !Ref "AWS::NoValue"]
+
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Server.Arn
+      AuthType: NONE
+      InvokeMode: BUFFERED
+
+  # A public function URL needs both of these, and CloudFormation adds neither by itself.
+  AllowUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Server.Arn
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+  AllowInvokeThroughUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Server.Arn
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  McpUrl:
+    Value: !Sub "${Url.FunctionUrl}mcp"

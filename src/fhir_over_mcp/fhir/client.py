@@ -17,7 +17,9 @@ from typing import Any, Self
 from urllib.parse import urlsplit
 
 import httpx
+from opentelemetry.trace import Span, SpanKind, StatusCode
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.fhir.errors import (
     FhirError,
     FhirHttpError,
@@ -145,12 +147,35 @@ class ReadOnlyFhirClient:
     def _get(self, url: str, params: Params | None = None) -> Resource:
         if not is_allowed(url, self._allowlist):
             raise NotAllowlisted(url)
+        with telemetry.tracer.start_as_current_span(
+            "FHIR GET",
+            kind=SpanKind.CLIENT,
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            try:
+                return self._fetch(url, params, span)
+            except NotFound:
+                raise  # an answer, not a failure to get one
+            except FhirError as e:
+                telemetry.fhir_errors.add(1, {"kind": type(e).__name__})
+                span.set_status(StatusCode.ERROR, type(e).__name__)
+                raise
+
+    def _fetch(self, url: str, params: Params | None, span: Span) -> Resource:
         try:
             response = self._http.get(url, params=params)
         except httpx.TimeoutException as e:
             raise FhirUnavailable(f"timed out requesting {url}") from e
         except httpx.TransportError as e:
             raise FhirUnavailable(f"could not reach {url}: {e}") from e
+        span.set_attributes(
+            {
+                "http.request.method": "GET",
+                "url.full": str(response.request.url),
+                "http.response.status_code": response.status_code,
+            }
+        )
         if response.status_code == 404:
             raise NotFound(404, url, _detail(response))
         if response.status_code != 200:

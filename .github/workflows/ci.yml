@@ -97,6 +97,8 @@ jobs:
           FUNCTION_ROLE: ${{ vars.AWS_FUNCTION_ROLE }}
           BOUND_PATIENT: ${{ vars.MCP_PATIENT }}
           RESERVED: ${{ vars.RESERVED_CONCURRENCY || '2' }}
+          OTLP_ENDPOINT: ${{ vars.OTLP_ENDPOINT }}
+          OTLP_HEADERS: ${{ secrets.OTLP_HEADERS }}
         run: |
           test -n "$MCP_TOKEN" || { echo "the MCP_TOKEN secret isn't set" >&2; exit 1; }
           digest=$(printf '%s' "$MCP_TOKEN" | sha256sum | cut -d' ' -f1)
@@ -105,13 +107,24 @@ jobs:
           aws cloudformation deploy --template-file build/app.yaml --stack-name fhir-over-mcp \
             --no-fail-on-empty-changeset --parameter-overrides \
             "FunctionRoleArn=$FUNCTION_ROLE" "TokenSha256=$digest" \
-            "BoundPatient=$BOUND_PATIENT" "ReservedConcurrency=$RESERVED"
+            "BoundPatient=$BOUND_PATIENT" "ReservedConcurrency=$RESERVED" \
+            "OtlpEndpoint=$OTLP_ENDPOINT" "OtlpHeaders=$OTLP_HEADERS"
       - name: Smoke test
+        shell: bash
         run: |
           url=$(aws cloudformation describe-stacks --stack-name fhir-over-mcp \
             --query "Stacks[0].Outputs[?OutputKey=='McpUrl'].OutputValue" --output text)
           # This log is public. The token protects the server; the address needn't be handed out.
           echo "::add-mask::$url"
           uv sync --locked
-          uv run python scripts/smoke.py "$url"
+          uv run python scripts/smoke.py "$url" | tee build/smoke.txt
+      - name: Say what was deployed
+        if: always()
+        run: |
+          {
+            echo "## Deploy of ${GITHUB_SHA::7}: ${{ job.status }}"
+            echo
+            # What the live check found. It prints no address, token or record.
+            if [ -f build/smoke.txt ]; then sed 's/^/- /' build/smoke.txt; fi
+          } >> "$GITHUB_STEP_SUMMARY"
 

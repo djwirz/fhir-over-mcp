@@ -170,6 +170,7 @@ The invariants (checked by the tests and by every eval run):
 | A run is heading over its cost cap | It stops, and the report says it was cut short and where. |
 
 ## 8. Observability
+Sent over OTLP to a Grafana Cloud stack, only where an endpoint is set ([ADR 0015](adr/0015-telemetry.md)).
 - **Logs:** structured JSON with run id, case id, tool-call id, tool name, FHIR request URL (synthetic data, but no bodies at info level) and timing.
 - **Traces:** OpenTelemetry. One trace per eval case (or per Claude Code conversation turn): the model calls, each tool call (client side and server side, linked by context passed over MCP where the transport allows), and each FHIR HTTP request. The trace screenshot is an acceptance criterion.
 - **Metrics:**

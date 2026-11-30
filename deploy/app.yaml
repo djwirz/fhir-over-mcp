@@ -18,6 +18,15 @@ Parameters:
     Type: Number
     Default: 2
     Description: Most copies running at once, which bounds cost. -1 to reserve none.
+  OtlpEndpoint:
+    Type: String
+    Default: ""
+    Description: Where telemetry goes (ADR 0015). Empty sends none.
+  OtlpHeaders:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: The OTLP authorization header, which holds the ingest token.
   AdapterLayerVersion:
     Type: Number
     Default: 30
@@ -25,6 +34,7 @@ Parameters:
 Conditions:
   Bound: !Not [!Equals [!Ref BoundPatient, ""]]
   Reserve: !Not [!Equals [!Ref ReservedConcurrency, -1]]
+  Telemetry: !Not [!Equals [!Ref OtlpEndpoint, ""]]
 
 Resources:
   Logs:
@@ -57,6 +67,9 @@ Resources:
           FHIR_BASE_URL: https://r4.smarthealthit.org
           MCP_TOKEN_SHA256: !Ref TokenSha256
           MCP_PATIENT: !If [Bound, !Ref BoundPatient, !Ref "AWS::NoValue"]
+          DEPLOYMENT_ENVIRONMENT: production
+          OTEL_EXPORTER_OTLP_ENDPOINT: !If [Telemetry, !Ref OtlpEndpoint, !Ref "AWS::NoValue"]
+          OTEL_EXPORTER_OTLP_HEADERS: !If [Telemetry, !Ref OtlpHeaders, !Ref "AWS::NoValue"]
 
   Url:
     Type: AWS::Lambda::Url

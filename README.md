@@ -1,8 +1,10 @@
 # FHIR over MCP
 
+[![CI and deploy](https://github.com/djwirz/fhir-over-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/djwirz/fhir-over-mcp/actions/workflows/ci.yml?query=branch%3Amain)
+
 An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR record, where every result carries the reference it came from. An eval suite scores agents using it against ground truth computed from the data, and counts every claim the agent can't back up.
 
-**Status:** slices 1 to 5 of 7 are done: the MCP server runs over stdio with patient-context mode, the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next is deploying and observability. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+**Status:** slices 1 to 6 of 7 are done: the server runs over stdio with patient-context mode, is deployed over HTTP from `main` behind a token ([docs/deploy.md](docs/deploy.md)), and reports traces, metrics and alerts; the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next is demo polish. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
 
 ## Results
 
@@ -45,6 +47,16 @@ Six more questions ask for a short summary of a patient's respiratory history, t
 | Cut off at the step limit | 0 | 8 |
 | Passed the code checks, of those written | 14 | 8 |
 | Cost | about 40 cents | about $1.60 |
+
+## A trace
+
+One eval question, as it appears in Grafana: the model's calls, each tool call as the agent sent it and as the server handled it, and the request to the FHIR server underneath. Most of the time is the model. This is a run on one machine against the local cohort, not the deployed server.
+
+![The trace's overview: 24 spans over about twenty seconds](docs/trace-overview.png)
+
+![The trace's spans: model calls, tool calls on both sides, and FHIR requests](docs/trace-spans.png)
+
+What's recorded, and what never is, is in [ADR 0015](docs/adr/0015-telemetry.md). The alerts and what to do about them are in the [runbook](docs/runbook.md).
 
 ## Try it with Claude Code
 

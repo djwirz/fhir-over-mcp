@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.config import load_fhir_settings
 from fhir_over_mcp.evals.pricing import AGENT_MODELS
 
@@ -25,10 +26,15 @@ def _serve(args: argparse.Namespace) -> int:
     from fhir_over_mcp.server.app import build_server
     from fhir_over_mcp.server.scope import PatientScope
 
-    # stdout is the MCP wire; anything we say goes to stderr.
+    # stdout is the MCP wire; anything we say goes to stderr. Over HTTP it's JSON lines (spec §8);
+    # on stdio it stays plain, which is what the eval harness reads for its checks.
     logging.basicConfig(
         level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
     )
+    if args.http:
+        for handler in logging.getLogger().handlers:
+            handler.setFormatter(telemetry.JsonFormatter())
+    telemetry.setup()
     settings = load_fhir_settings()
     if args.fhir_base:
         settings = settings.model_copy(update={"base_url": args.fhir_base})
@@ -69,13 +75,16 @@ def _serve_http(args: argparse.Namespace, server: MCPServer) -> int:
     except ValueError as e:
         print(f"refusing to start: {e}", file=sys.stderr)
         return 2
+    options: dict[str, Any] = {}
     if args.any_host:
-        app = http.build_http_app(server, digest, allowed_hosts=None)
+        options["allowed_hosts"] = None
     elif args.allowed_host:
-        app = http.build_http_app(server, digest, allowed_hosts=args.allowed_host)
-    else:
-        app = http.build_http_app(server, digest)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+        options["allowed_hosts"] = args.allowed_host
+    if telemetry.setup() and os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        options["flush"] = telemetry.flush
+    app = http.build_http_app(server, digest, **options)
+    # `log_config=None` leaves uvicorn's lines to the handler above, so they're JSON too.
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info", log_config=None)
     return 0
 
 
@@ -130,6 +139,7 @@ def _eval_scripted(args: argparse.Namespace) -> int:
         return 2
     path = cases.CASE_SETS[args.case_set]
     case_set = cases.load_cases(path)
+    telemetry.setup()
     chosen = agent.OracleAgent(case_set) if args.action == "oracle" else agent.NullAgent()
     run_id = run.new_run_id(chosen.name)
     out_dir = Path(args.out) / run_id
@@ -183,12 +193,11 @@ def _eval_run(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import cases, records, report, run
     from fhir_over_mcp.evals.budget import Budget
-    from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError
+    from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError, api_client
     from fhir_over_mcp.fhir.client import is_allowed
 
     settings = load_fhir_settings()
@@ -205,6 +214,7 @@ def _eval_run(args: argparse.Namespace) -> int:
         return 2
     path = cases.CASE_SETS[args.case_set]
     case_set = _subset(cases.load_cases(path), args.subset)
+    telemetry.setup()
     budget = Budget(args.max_cost)
     run_id = run.new_run_id(args.model)
     out_dir = Path(args.out) / run_id
@@ -225,7 +235,7 @@ def _eval_run(args: argparse.Namespace) -> int:
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
         await run.preflight(settings, cases.load_cases())
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             return await run.run(
                 ClaudeAgent(client, args.model, budget, effort=args.effort),
                 case_set,
@@ -251,6 +261,7 @@ def _eval_run(args: argparse.Namespace) -> int:
     summary["case_set"] = args.case_set
     summary["subset"] = args.subset
     summary["reps"] = args.reps
+    _report_run(summary, args.model, args.case_set)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(report.table(summary))
     print(f"run written to {out_dir}")
@@ -272,12 +283,11 @@ def _eval_judge(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import judge, records
     from fhir_over_mcp.evals.budget import Budget
-    from fhir_over_mcp.evals.claude_agent import FatalRunError
+    from fhir_over_mcp.evals.claude_agent import FatalRunError, api_client
 
     run_dir = Path(args.run)
     todo = judge.summaries_in(run_dir)
@@ -297,7 +307,7 @@ def _eval_judge(args: argparse.Namespace) -> int:
         print(f"${budget.spent_usd:.3f} {row.case_id} rep {row.rep}: {what}", flush=True)
 
     async def go() -> tuple[list[judge.Judged], list[judge.JudgeError]]:
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             checker = judge.Judge(client, records.pinned_cohort(), budget)
             return await judge.judge_run(checker, run_dir, budget, progress)
 
@@ -341,19 +351,18 @@ def _calibrate(args: argparse.Namespace) -> int:
         print(json.dumps(calibrate.score(items, labels, verdicts), indent=2))
         return 0
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import judge
     from fhir_over_mcp.evals.budget import Budget, OverBudget
-    from fhir_over_mcp.evals.claude_agent import FatalRunError
+    from fhir_over_mcp.evals.claude_agent import FatalRunError, api_client
 
     if not _judge_client():
         return 2
     budget = Budget(args.max_cost)
 
     async def go() -> list[calibrate.VerdictRow]:
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             checker = judge.Judge(client, cohort, budget)
             return await calibrate.judge_sample(checker, items, labels, runs, budget)
 
@@ -366,6 +375,19 @@ def _calibrate(args: argparse.Namespace) -> int:
     print(json.dumps(calibrate.score(items, labels, verdicts), indent=2))
     print(f"spent ${budget.spent_usd:.2f}")
     return 0
+
+
+def _report_run(summary: dict[str, Any], model: str, case_set: str) -> None:
+    """The run's headline numbers as metrics (spec §8), if telemetry is on."""
+    labels = {"model": model, "case_set": case_set}
+    overall = summary["overall"]
+    if overall["pass_rate"] is not None:
+        telemetry.eval_scores.set(overall["pass_rate"], labels)
+    for outcome in ("passed", "unsupported_claims", "refused", "truncated", "errors"):
+        telemetry.eval_counts.set(overall[outcome], {**labels, "outcome": outcome})
+    if summary["cost_usd"] is not None:
+        telemetry.eval_cost.set(summary["cost_usd"], labels)
+    telemetry.flush()
 
 
 def _eval_report(args: argparse.Namespace) -> int:

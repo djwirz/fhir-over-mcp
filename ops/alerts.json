@@ -1,0 +1,35 @@
+{
+  "folder": { "uid": "fhir-over-mcp", "title": "fhir-over-mcp" },
+  "group": "fhir-over-mcp",
+  "intervalSeconds": 60,
+  "contactPoint": "fhir-over-mcp email",
+  "rules": [
+    {
+      "uid": "fom-fhir-errors",
+      "title": "FHIR requests are failing",
+      "expr": "sum by (deployment_environment) (max_over_time(fhir_over_mcp_fhir_errors_total{job=\"fhir-over-mcp\"}[10m]))",
+      "above": 2,
+      "for": "2m",
+      "summary": "More than two FHIR requests have failed in about ten minutes.",
+      "runbook": "fhir-requests-are-failing"
+    },
+    {
+      "uid": "fom-guard-dropped",
+      "title": "The scope guard dropped a record",
+      "expr": "sum by (deployment_environment) (max_over_time(fhir_over_mcp_guard_events_total{job=\"fhir-over-mcp\", kind=\"dropped\"}[10m]))",
+      "above": 0,
+      "for": "0s",
+      "summary": "A FHIR search returned a record the bound server couldn't confirm as its patient's.",
+      "runbook": "the-scope-guard-dropped-a-record"
+    },
+    {
+      "uid": "fom-guard-refused",
+      "title": "The scope guard refused a request",
+      "expr": "sum by (deployment_environment) (max_over_time(fhir_over_mcp_guard_events_total{job=\"fhir-over-mcp\", kind=\"refused\", deployment_environment=~\"production|drill\"}[10m]))",
+      "above": 0,
+      "for": "0s",
+      "summary": "The deployed server was asked for a patient it isn't bound to.",
+      "runbook": "the-scope-guard-refused-a-request"
+    }
+  ]
+}

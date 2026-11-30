@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -161,31 +162,47 @@ def _git_email() -> str:
     return found.stdout.strip()
 
 
+def shared_stack(files: Sequence[Path] | None = None) -> str | None:
+    """The stack's address as a sibling project on the same stack has it (ADR 0015). Only the
+    `GRAFANA_URL` line is looked at; those files also hold secrets, which are never used."""
+    projects = Path.home() / "projects"
+    for path in files or [projects / p / ".env.local" for p in ("holdfast", "holdfast-ex")]:
+        if not path.is_file():
+            continue
+        for line in path.read_text().splitlines():
+            if line.startswith("GRAFANA_URL="):
+                value = line.partition("=")[2].strip().strip("'\"")
+                if url := stack_url(value):
+                    return url
+    return None
+
+
+def _accepted(url: str, token: str) -> bool:
+    try:
+        Grafana(url, token).datasource()
+    except (SystemExit, httpx.HTTPError) as e:
+        print(f"{url} didn't accept the token ({type(e).__name__}).")
+        return False
+    return True
+
+
 def save_token() -> None:
-    # The token first: it can be copied only once, so nothing should need the clipboard
-    # before it's pasted. Everything after it can be typed.
+    """Only the token is asked for. The stack and the email are asked for if they can't be
+    found, and the token is first, since it can be copied only once."""
     token = getpass.getpass("Paste the service account token (glsa_..., not shown): ").strip()
     if not token.startswith("glsa_"):
         raise SystemExit("that isn't a service account token")
-    while True:
+    url = shared_stack()
+    while url is None or not _accepted(url, token):  # proves they work before saving
         url = stack_url(input("Your stack's name (the part before .grafana.net): "))
-        if url is None:
-            print("Type just the name, for example mystack.")
-            continue
-        try:
-            Grafana(url, token).datasource()  # proves they work before anything is saved
-            break
-        except (SystemExit, httpx.HTTPError) as e:
-            # Ask for the name again rather than lose the token.
-            print(f"{url} didn't accept it ({type(e).__name__}). Check the name.")
-    default = _git_email()
-    email = input(f"Email for the alerts [{default}]: ").strip() or default
+    email = _git_email() or input("Email for the alerts: ").strip()
     if "@" not in email:
         raise SystemExit("that isn't an email address")
     TOKEN_FILE.touch(mode=0o600, exist_ok=True)
     TOKEN_FILE.chmod(0o600)
     TOKEN_FILE.write_text(f"GRAFANA_URL={url}\nGRAFANA_TOKEN={token}\nALERT_EMAIL={email}\n")
-    print(f"Grafana accepted it. Saved to {TOKEN_FILE}.")
+    print(f"Grafana accepted it. Stack {url}, alerts to {email}.")
+    print(f"Saved to {TOKEN_FILE}.")
 
 
 def main(argv: list[str] | None = None) -> int:

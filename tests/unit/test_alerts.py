@@ -44,3 +44,14 @@ def test_a_stack_is_found_from_its_name_or_any_address_on_it() -> None:
         assert stack_url(given) == want
     for given in ("", "https://evil.example", "a b"):
         assert stack_url(given) is None
+
+
+def test_only_the_address_line_is_taken_from_a_siblings_settings(tmp_path: Path) -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from alerts import shared_stack
+
+    settings = tmp_path / ".env.local"
+    settings.write_text('OTHER_SECRET=nope\nGRAFANA_URL="https://my-stack.grafana.net/"\n')
+    assert shared_stack([tmp_path / "missing", settings]) == "https://my-stack.grafana.net"
+    settings.write_text("OTHER_SECRET=nope\n")
+    assert shared_stack([settings]) is None

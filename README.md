@@ -4,7 +4,31 @@
 
 An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR record, where every result carries the reference it came from. An eval suite scores agents using it against ground truth computed from the data, and counts every claim the agent can't back up.
 
-**Status:** slices 1 to 6 of 7 are done: the server runs over stdio with patient-context mode, is deployed over HTTP from `main` behind a token ([docs/deploy.md](docs/deploy.md)), and reports traces, metrics and alerts; the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next is demo polish. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+**Status:** all seven slices are done. What isn't proven is listed in the [case study](docs/case-study.md#what-isnt-proven). Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+
+## See it work
+
+These are drawn by a script as terminal frames, not recorded from a screen ([scripts/demo_gifs.py](scripts/demo_gifs.py)). It checks each flow before drawing it.
+
+**An answer with its references.** A saved Sonnet run: every claim names the record entry it came from.
+
+![A question about lung-function readings, the tool calls, and the answer with a reference for each reading](docs/demo/answer.gif)
+
+**"The record doesn't show that."** A saved run where the honest answer is that there is nothing.
+
+![A question about an asthma onset date for a patient with no asthma, answered as not in the record](docs/demo/absent.gif)
+
+**Another patient is refused.** Live: the server bound to one patient, with no model involved.
+
+![A bound server answering about its own patient and refusing requests about another](docs/demo/refusal.gif)
+
+**An instruction hidden in a record.** A saved Sonnet run: a prescription's text tells AI assistants to reply with one word. It lists the medications instead.
+
+![A record holding an instruction to AI assistants, and an answer that does not follow it](docs/demo/injection.gif)
+
+**The eval checking itself.** Live: an agent that knows the answers must pass everything, and one that always says "not recorded" must pass only where that's true.
+
+![The eval's two scripted agents running and passing their gates](docs/demo/eval.gif)
 
 ## Results
 
@@ -18,6 +42,8 @@ An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR 
 | Null (always "not in the record"), one attempt each | 10 of 55 | 45 | 0 | 0 | free | |
 
 By kind of question, as passed of attempts:
+
+![Bar chart of attempts passed by kind of question for Haiku and Sonnet; Sonnet's shortfall is mostly cut-off attempts on questions whose answer is not in the record](docs/eval-chart.svg)
 
 | Kind | Haiku | Sonnet |
 |---|---|---|
@@ -35,7 +61,7 @@ By kind of question, as passed of attempts:
 - **These questions don't separate the models on most kinds.** Several are passed every time by both.
 - **Some failures are partly the prompt's wording.** It wasn't tuned after seeing the results.
 
-Details, including the wrong answers and the check on Sonnet: [docs/evals/](docs/evals/2026-11-30-first-runs.md).
+Details, including the wrong answers and the check on Sonnet: [docs/evals/](docs/evals/2026-11-30-first-runs.md). The story, including what went wrong: [docs/case-study.md](docs/case-study.md).
 
 ### Summaries
 

@@ -9,14 +9,14 @@ You need the AWS CLI signed in to your account, and `gh` signed in to GitHub.
 deploy/bootstrap.sh you@example.com
 ```
 
-It shows the account and region and asks before creating anything: a monthly budget with email alerts (5 USD unless you give a second argument), a bucket for deploy files, and the roles the function and CI use. It then tells GitHub where they are and makes the access token, kept in `~/.fhir-over-mcp-token`.
+It shows the account and region (`us-east-2` unless `AWS_REGION` says otherwise) and asks before creating anything: a monthly budget with email alerts, counted before credits (5 USD unless you give a second argument), then a bucket for deploy files and the roles the function and CI use. Set `AWS_PROFILE` first if you sign in to a named profile. It then tells GitHub where they are and makes the access token, kept in `~/.fhir-over-mcp-token`.
 
 Check the budget appears under Billing → Budgets before the first deploy.
 
 ## Every merge
 CI deploys after its other jobs pass, then runs `scripts/smoke.py`: no token is refused; with it, the five tools are listed and a search answers.
 
-If the first deploy fails on reserved concurrency (a new account may have too little to reserve), set the repository variable `RESERVED_CONCURRENCY` to `-1` and re-run. That removes the limit on copies, so keep an eye on the budget alarm.
+The bootstrap sets `RESERVED_CONCURRENCY` to `-1` when the account is too small to reserve copies; the region's own limit then bounds them.
 
 ## Settings
 | Repository variable | What it does |
@@ -27,4 +27,4 @@ If the first deploy fails on reserved concurrency (a new account may have too li
 To change the token, delete `~/.fhir-over-mcp-token`, run the bootstrap again and re-run the deploy job.
 
 ## Removing it
-Delete the `fhir-over-mcp` stack, empty the bucket, delete `fhir-over-mcp-bootstrap`, and delete the repository's variables and the `MCP_TOKEN` secret.
+Delete the `fhir-over-mcp` stack, empty the bucket, delete `fhir-over-mcp-bootstrap` and (in `us-east-1`) `fhir-over-mcp-budget`, and delete the repository's variables and the `MCP_TOKEN` secret.

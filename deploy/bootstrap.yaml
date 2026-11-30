@@ -1,15 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  fhir-over-mcp, set up once by a person: the budget alarm that must exist before the first
-  deploy, and what CI needs to deploy from main without stored AWS keys (ADR 0014).
+  fhir-over-mcp, set up once by a person: what CI needs to deploy from main without stored AWS
+  keys (ADR 0014). The budget alarm, which must exist first, is budget.yaml.
 
 Parameters:
-  AlertEmail:
-    Type: String
-    NoEcho: true
-  MonthlyBudgetUsd:
-    Type: Number
-    Default: 5
   GitHubRepository:
     Type: String
     Default: djwirz/fhir-over-mcp
@@ -23,34 +17,6 @@ Conditions:
   NewProvider: !Equals [!Ref CreateGitHubProvider, "true"]
 
 Resources:
-  # Covers the whole account's spend, not only this project's.
-  Budget:
-    Type: AWS::Budgets::Budget
-    Properties:
-      Budget:
-        BudgetName: fhir-over-mcp-monthly
-        BudgetType: COST
-        TimeUnit: MONTHLY
-        BudgetLimit:
-          Amount: !Ref MonthlyBudgetUsd
-          Unit: USD
-      NotificationsWithSubscribers:
-        - Notification:
-            NotificationType: ACTUAL
-            ComparisonOperator: GREATER_THAN
-            Threshold: 50
-          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
-        - Notification:
-            NotificationType: ACTUAL
-            ComparisonOperator: GREATER_THAN
-            Threshold: 100
-          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
-        - Notification:
-            NotificationType: FORECASTED
-            ComparisonOperator: GREATER_THAN
-            Threshold: 100
-          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
-
   Artifacts:
     Type: AWS::S3::Bucket
     Properties:

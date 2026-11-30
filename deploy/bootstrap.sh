@@ -6,15 +6,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 email=${1:?usage: deploy/bootstrap.sh <email for the budget alarm> [monthly budget in USD]}
 budget=${2:-5}
-region=${AWS_REGION:-$(aws configure get region || true)}
-region=${region:-us-east-1}
+# Not the profile's region: Lambda's limit on copies is per region, so a flood against this
+# public address can't use up what other projects in the account run on (ADR 0014).
+region=${AWS_REGION:-us-east-2}
 stack=fhir-over-mcp-bootstrap
 token_file="$HOME/.fhir-over-mcp-token"
 
 echo "AWS account $(aws sts get-caller-identity --query Account --output text), region $region"
-echo "Budget alarm: \$$budget a month for the whole account."
-read -r -p "Create the budget, an S3 bucket and two IAM roles there? [y/N] " answer
+echo "Budget alarm: \$$budget a month for the whole account, before credits."
+read -r -p "Create the budget (in us-east-1), then an S3 bucket and two IAM roles? [y/N] " answer
 [[ $answer == [yY] ]] || exit 1
+
+# The alarm first: nothing else is made if it fails.
+aws cloudformation deploy --region us-east-1 --stack-name fhir-over-mcp-budget \
+  --template-file deploy/budget.yaml \
+  --parameter-overrides "AlertEmail=$email" "MonthlyBudgetUsd=$budget"
 
 # Make GitHub's OIDC provider only if the account lacks one, or this stack already owns it.
 create=true
@@ -28,8 +34,7 @@ fi
 
 aws cloudformation deploy --region "$region" --stack-name "$stack" \
   --template-file deploy/bootstrap.yaml --capabilities CAPABILITY_IAM \
-  --parameter-overrides "AlertEmail=$email" "MonthlyBudgetUsd=$budget" \
-  "CreateGitHubProvider=$create"
+  --parameter-overrides "CreateGitHubProvider=$create"
 
 output() {
   aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \
@@ -39,6 +44,11 @@ gh variable set AWS_REGION --body "$region"
 gh variable set AWS_DEPLOY_ROLE --body "$(output DeployRoleArn)"
 gh variable set AWS_FUNCTION_ROLE --body "$(output FunctionRoleArn)"
 gh variable set AWS_ARTIFACT_BUCKET --body "$(output ArtifactBucket)"
+# Reserving 2 copies needs the region to keep 10 unreserved; a small account can't.
+limit=$(aws lambda get-account-settings --region "$region" \
+  --query AccountLimit.ConcurrentExecutions --output text)
+if ((limit >= 12)); then reserved=2; else reserved=-1; fi
+gh variable set RESERVED_CONCURRENCY --body "$reserved"
 
 if [[ ! -s $token_file ]]; then
   (umask 077 && openssl rand -hex 32 >"$token_file")

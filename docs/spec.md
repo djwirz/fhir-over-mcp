@@ -38,6 +38,7 @@ It shows Python for a real service, the Model Context Protocol from both sides (
 - **SMART on FHIR launch and scopes.** Patient-context mode (§4) is the stand-in here. Real launch belongs to Respiratory view.
 - **Every FHIR resource.** Patients, conditions, medications and observations in v1; others only if a question in the suite needs them.
 - **Model training or fine-tuning.**
+- **Tuning the agent (v1).** No hill-climb, no changes to the agent's prompt or tool descriptions to improve scores, and no second full eval run. It's left for a later version, and what the first runs turned up is kept for it ([first runs](evals/2026-11-30-first-runs.md)): the prompt doesn't say what `value` is when a question asks for a coded item's date; Sonnet's stall has no known cause; and `search_patients` found nothing when a model gave first and last name together, so it searched again. If later work can't be done without changing the prompt or a tool description, ask first.
 
 ## 3. Appetite
 
@@ -46,7 +47,7 @@ It shows Python for a real service, the Model Context Protocol from both sides (
 - **Shape:** seven thin PRs after this one, local-first. The first four never deploy (§12).
 - **If time runs short, cut in this order.** The project exists to prove three things: the tools are read-only, scoped and grounded; the eval is trustworthy; and the agent's quality is measured, not asserted. Cut what proves none of those first:
   1. Running against the public SMART sandbox.
-  2. The hill-climb.
+  2. The hill-climb (since cut: §2).
   3. Extra resource types.
   4. More than two models in the comparison.
 
@@ -207,7 +208,7 @@ The invariants (checked by the tests and by every eval run):
 6. **Ops:** the alerts in §8 exist and each has been fired once on purpose; `docs/runbook.md` covers each; the budget alarm existed before the first deploy.
 7. **Record:** ADRs for every expensive decision, and each PR says how AI was used and what it got wrong.
 
-Stretch: the SMART sandbox run, a hill-climb on tool descriptions or the system prompt, encounters and allergies.
+Stretch: the SMART sandbox run, encounters and allergies.
 
 ## 12. Proposed slice plan (one PR each, after this spec)
 1. **Local foundation:**

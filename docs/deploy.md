@@ -45,3 +45,16 @@ It checks the three values with Grafana, saves them to `~/.fhir-over-mcp-otlp.en
 ```bash
 uv run --env-file ~/.fhir-over-mcp-otlp.env fhir-over-mcp eval oracle
 ```
+
+## Alerts
+Once, and again whenever [ops/alerts.json](../ops/alerts.json) changes. In Grafana, make a service account with the **Editor** role and a token for it. That role can change the whole stack, so delete it when you're done.
+
+```bash
+uv run python scripts/alerts.py save-token
+```
+
+```bash
+uv run --env-file ~/.fhir-over-mcp-grafana.env python scripts/alerts.py apply
+```
+
+What each alert means and how they're fired is in the [runbook](runbook.md).

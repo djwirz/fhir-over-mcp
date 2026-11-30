@@ -8,7 +8,9 @@ import logging
 import sys
 from typing import Any
 
+import anthropic
 import httpx
+import httpx2
 import pytest
 from mcp import Client
 from opentelemetry import metrics, trace
@@ -21,6 +23,7 @@ from starlette.types import Message, Receive, Scope, Send
 
 from fhir_over_mcp import telemetry
 from fhir_over_mcp.config import FhirSettings
+from fhir_over_mcp.evals import claude_agent
 from fhir_over_mcp.server import http
 from fhir_over_mcp.server.app import build_server
 from fhir_over_mcp.server.scope import PatientScope
@@ -171,3 +174,21 @@ async def test_telemetry_is_sent_before_the_response_ends() -> None:
     wrapped = http.FlushTelemetry(app, lambda: order.append("flush"))
     await wrapped({"type": "http"}, receive, send)
     assert order == ["http.response.start", "flush", "http.response.body"]
+
+
+async def test_the_sdks_own_spans_are_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    # Even if the environment asks for content.
+    monkeypatch.setenv("ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE", "content")
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(400, json={"type": "error", "error": {"type": "x", "message": "x"}})
+
+    client = claude_agent.api_client().with_options(
+        http_client=anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(reply))
+    )
+    with pytest.raises(anthropic.BadRequestError):
+        await client.messages.create(
+            model="m", max_tokens=1, messages=[{"role": "user", "content": "hi"}]
+        )
+    assert not [s for s in SPANS.get_finished_spans() if s.name.startswith("anthropic")]

@@ -51,6 +51,13 @@ class BadAnswer(Exception):
     """The model ended its turn without an answer in the required structure."""
 
 
+def api_client() -> anthropic.AsyncAnthropic:
+    """The client for paid calls. The SDK's own tracing is off: it adds account ids to spans,
+    and an environment variable could make it add prompts (ADR 0015). Our spans cover each
+    model call."""
+    return anthropic.AsyncAnthropic(max_retries=4, open_telemetry=False)
+
+
 class ClaudeAgent:
     name = "claude"
 

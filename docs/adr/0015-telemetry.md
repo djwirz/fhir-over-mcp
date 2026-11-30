@@ -18,7 +18,7 @@ How spans are made:
 ## Decision
 - **Destination:** the existing stack, joined the way the other projects describe: everything carries `service.name` `fhir-over-mcp` and a `deployment.environment`, with an ingest token of this project's own. Alert rules live in this repo, in a folder of their own.
 - **Off by default:** nothing is exported unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Tests and CI send nothing.
-- **Spans:** the SDK's (client and server, with trace context passed over MCP), plus one per FHIR request, one per model call, and a root span per eval attempt.
+- **Spans:** the SDK's (client and server, with trace context passed over MCP), plus one per FHIR request, one per model call, and a root span per eval attempt. The Anthropic SDK's own spans are turned off: they carry organization and workspace ids, and an environment variable could make them carry prompts.
 - **Metrics:** tool calls by tool and outcome and their duration, FHIR errors (not "not found"), guard events by kind, and an eval run's headline numbers.
 - **Logs:** JSON lines over HTTP, staying in CloudWatch. On stdio they stay plain, which the eval harness reads for its checks.
 - **On Lambda,** telemetry is flushed before each response ends.

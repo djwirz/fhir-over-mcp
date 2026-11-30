@@ -193,12 +193,11 @@ def _eval_run(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import cases, records, report, run
     from fhir_over_mcp.evals.budget import Budget
-    from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError
+    from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError, api_client
     from fhir_over_mcp.fhir.client import is_allowed
 
     settings = load_fhir_settings()
@@ -236,7 +235,7 @@ def _eval_run(args: argparse.Namespace) -> int:
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
         await run.preflight(settings, cases.load_cases())
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             return await run.run(
                 ClaudeAgent(client, args.model, budget, effort=args.effort),
                 case_set,
@@ -284,12 +283,11 @@ def _eval_judge(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import judge, records
     from fhir_over_mcp.evals.budget import Budget
-    from fhir_over_mcp.evals.claude_agent import FatalRunError
+    from fhir_over_mcp.evals.claude_agent import FatalRunError, api_client
 
     run_dir = Path(args.run)
     todo = judge.summaries_in(run_dir)
@@ -309,7 +307,7 @@ def _eval_judge(args: argparse.Namespace) -> int:
         print(f"${budget.spent_usd:.3f} {row.case_id} rep {row.rep}: {what}", flush=True)
 
     async def go() -> tuple[list[judge.Judged], list[judge.JudgeError]]:
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             checker = judge.Judge(client, records.pinned_cohort(), budget)
             return await judge.judge_run(checker, run_dir, budget, progress)
 
@@ -353,19 +351,18 @@ def _calibrate(args: argparse.Namespace) -> int:
         print(json.dumps(calibrate.score(items, labels, verdicts), indent=2))
         return 0
 
-    import anthropic
     import anyio
 
     from fhir_over_mcp.evals import judge
     from fhir_over_mcp.evals.budget import Budget, OverBudget
-    from fhir_over_mcp.evals.claude_agent import FatalRunError
+    from fhir_over_mcp.evals.claude_agent import FatalRunError, api_client
 
     if not _judge_client():
         return 2
     budget = Budget(args.max_cost)
 
     async def go() -> list[calibrate.VerdictRow]:
-        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+        async with api_client() as client:
             checker = judge.Judge(client, cohort, budget)
             return await calibrate.judge_sample(checker, items, labels, runs, budget)
 

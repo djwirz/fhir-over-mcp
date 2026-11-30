@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,3 +33,14 @@ def test_every_rule_reads_a_counter_the_code_makes() -> None:
         [metric] = re.findall(r"(fhir_over_mcp_[a-z_]+)\{", rule["expr"])
         assert metric in made, rule["title"]
         assert 'job="fhir-over-mcp"' in rule["expr"]
+
+
+def test_a_stack_is_found_from_its_name_or_any_address_on_it() -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from alerts import stack_url  # type: ignore[import-not-found]
+
+    want = "https://my-stack.grafana.net"
+    for given in ("my-stack", " My-Stack.grafana.net ", f"{want}/a/grafana?x=1"):
+        assert stack_url(given) == want
+    for given in ("", "https://evil.example", "a b"):
+        assert stack_url(given) is None

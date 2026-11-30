@@ -18,6 +18,8 @@ import argparse
 import getpass
 import json
 import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -141,15 +143,39 @@ def states(grafana: Grafana, spec: dict[str, Any]) -> dict[str, str]:
     return out
 
 
+def stack_url(given: str) -> str | None:
+    """`https://<stack>.grafana.net` from a stack's name, host or any address on it."""
+    host = given.strip().removeprefix("https://").split("/", 1)[0].lower()
+    name = host.removesuffix(".grafana.net")
+    return f"https://{name}.grafana.net" if re.fullmatch(r"[a-z0-9-]+", name) else None
+
+
+def _git_email() -> str:
+    found = subprocess.run(["git", "config", "user.email"], capture_output=True, text=True)
+    return found.stdout.strip()
+
+
 def save_token() -> None:
-    url = input("Grafana address (https://<stack>.grafana.net): ").strip().rstrip("/")
-    email = input("Email the alerts should go to: ").strip()
-    token = getpass.getpass("Service account token (glsa_..., not shown): ").strip()
-    if not url.startswith("https://") or not url.endswith(".grafana.net"):
-        raise SystemExit("that isn't a grafana.net stack address")
-    if "@" not in email or not token.startswith("glsa_"):
-        raise SystemExit("that isn't an email address and a service account token")
-    Grafana(url, token).datasource()  # proves they work before anything is saved
+    # The token first: it can be copied only once, so nothing should need the clipboard
+    # before it's pasted. Everything after it can be typed.
+    token = getpass.getpass("Paste the service account token (glsa_..., not shown): ").strip()
+    if not token.startswith("glsa_"):
+        raise SystemExit("that isn't a service account token")
+    while True:
+        url = stack_url(input("Your stack's name (the part before .grafana.net): "))
+        if url is None:
+            print("Type just the name, for example mystack.")
+            continue
+        try:
+            Grafana(url, token).datasource()  # proves they work before anything is saved
+            break
+        except (SystemExit, httpx.HTTPError) as e:
+            # Ask for the name again rather than lose the token.
+            print(f"{url} didn't accept it ({type(e).__name__}). Check the name.")
+    default = _git_email()
+    email = input(f"Email for the alerts [{default}]: ").strip() or default
+    if "@" not in email:
+        raise SystemExit("that isn't an email address")
     TOKEN_FILE.touch(mode=0o600, exist_ok=True)
     TOKEN_FILE.chmod(0o600)
     TOKEN_FILE.write_text(f"GRAFANA_URL={url}\nGRAFANA_TOKEN={token}\nALERT_EMAIL={email}\n")

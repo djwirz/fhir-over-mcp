@@ -8,10 +8,11 @@ file="$HOME/.fhir-over-mcp-otlp.env"
 
 echo "On the stack's OpenTelemetry tile: the OTLP endpoint, the instance ID, and a new token"
 echo "made for fhir-over-mcp only."
+# The token first: it can be copied only once, so nothing needs the clipboard before it.
+read -r -s -p "Paste the token (glc_..., not shown): " token
+echo
 read -r -p "OTLP endpoint (https://otlp-gateway-....grafana.net/otlp): " endpoint
 read -r -p "Instance ID (a number): " instance
-read -r -s -p "Token (glc_..., not shown): " token
-echo
 endpoint=${endpoint%/}
 [[ $endpoint =~ ^https://otlp-gateway-[a-z0-9-]+\.grafana\.net/otlp$ ]] ||
   { echo "that isn't a Grafana OTLP gateway address" >&2; exit 1; }

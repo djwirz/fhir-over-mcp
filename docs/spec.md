@@ -125,7 +125,7 @@ The agent's final answer is structured: a status (`answered`, `not_in_record`, o
 ### Scoring
 1. **Citation check (every case).** Every ref in the answer must be one the agent's tool calls actually returned in this run, and the claim's value must match that resource. A failure is an unsupported claim, counted on its own.
 2. **Deterministic check by type** against the expected answer.
-3. **Judge (free text only).** Where a case wants prose (a short summary of respiratory history), a judge checks each sentence is supported by the retrieved resources. The judge is a different call with its own prompt, calibrated against hand labels on a sample before its numbers are trusted, and its cost is recorded separately. The model, what it's shown, the sample and the bar it has to meet are in [ADR 0013](adr/0013-the-judge.md). The summary cases are their own file (`evals/summaries.jsonl`); it checks faithfulness, not what a summary leaves out.
+3. **Judge (free text only).** Where a case wants prose (a short summary of respiratory history), a judge checks each sentence is supported by the retrieved resources. The judge is a different call with its own prompt, calibrated against hand labels on a sample before its numbers are trusted, and its cost is recorded separately. The model, what it's shown, the sample and the bar it has to meet are in [ADR 0013](adr/0013-the-judge.md). The summary cases are their own file (`evals/summaries.jsonl`); it checks faithfulness, not what a summary leaves out. In v1 it isn't calibrated, so none of its figures are published; calibrating it is optional later work.
 
 Refusals by the model, truncated answers and infra failures (timeouts, FHIR down, API errors after retries) are their own outcomes, never folded into "wrong".
 
@@ -208,7 +208,7 @@ The invariants (checked by the tests and by every eval run):
 6. **Ops:** the alerts in §8 exist and each has been fired once on purpose; `docs/runbook.md` covers each; the budget alarm existed before the first deploy.
 7. **Record:** ADRs for every expensive decision, and each PR says how AI was used and what it got wrong.
 
-Stretch: the SMART sandbox run, encounters and allergies.
+Stretch: the SMART sandbox run, calibrating the judge ([ADR 0013](adr/0013-the-judge.md) says why it wasn't done), encounters and allergies.
 
 ## 12. Proposed slice plan (one PR each, after this spec)
 1. **Local foundation:**
@@ -221,7 +221,7 @@ Stretch: the SMART sandbox run, encounters and allergies.
 4. **The eval without a model:** the ground-truth generator, the case set (every type in §5), the scorers, the citation check, `results.jsonl` / `errors.jsonl` / trajectories, and the oracle and null runs in CI. A hand-verified sample of cases (`evals/hand-check.md`).
 5. **The agent and the first real runs**, in two PRs:
    - the harness on the Claude API, structured answers, retries and cost caps, the instruction-like-text case (§9), then the first runs for two models with repetitions, and the README table;
-   - the judge, the free-text cases it's for, and its calibration against hand labels.
+   - the judge, the free-text cases it's for, and the tooling to calibrate it against hand labels (the calibration itself became optional, ADR 0013).
 6. **Deploy and observe:** budget alarm first, then Streamable HTTP, access control, the host, deploy on merge and a smoke test; OpenTelemetry traces across agent, server and FHIR; metrics, alerts (each fired once) and the runbook.
 7. **Demo polish:** README GIFs of the key user flows (an answer with its references, "the record doesn't show that", a bound server refusing another patient, the eval run) and of anything that shows how it works in an interesting way, the trace screenshot, the eval chart, the SMART sandbox run if there's time, and case-study notes.
 

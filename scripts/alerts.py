@@ -177,32 +177,50 @@ def shared_stack(files: Sequence[Path] | None = None) -> str | None:
     return None
 
 
-def _accepted(url: str, token: str) -> bool:
+WHY = {
+    401: "the token isn't valid there: deleted, only partly pasted, or made somewhere else",
+    403: "the token is valid but may not do this: give its service account the Editor role",
+}
+
+
+def rejection(url: str, token: str) -> str | None:
+    """Why Grafana won't take the token, or None if it does."""
     try:
-        Grafana(url, token).datasource()
-    except (SystemExit, httpx.HTTPError) as e:
-        print(f"{url} didn't accept the token ({type(e).__name__}).")
-        return False
-    return True
+        status = httpx.get(
+            f"{url}/api/datasources",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30,
+        ).status_code
+    except httpx.HTTPError as e:
+        return f"couldn't reach it ({type(e).__name__})"
+    if status == 200:
+        return None
+    return f"{status}: {WHY.get(status, 'an unexpected answer')}"
 
 
 def save_token() -> None:
-    """Only the token is asked for. The stack and the email are asked for if they can't be
-    found, and the token is first, since it can be copied only once."""
-    token = getpass.getpass("Paste the service account token (glsa_..., not shown): ").strip()
-    if not token.startswith("glsa_"):
-        raise SystemExit("that isn't a service account token")
+    """Only the token is asked for; the stack and the email are asked for only if they can't be
+    found. A refused token says why and asks for a token again, never for the stack."""
     url = shared_stack()
-    while url is None or not _accepted(url, token):  # proves they work before saving
+    while url is None:
         url = stack_url(input("Your stack's name (the part before .grafana.net): "))
+    print(f"Stack: {url}")
+    while True:
+        token = getpass.getpass("Paste the service account token (glsa_..., not shown): ").strip()
+        if not token.startswith("glsa_"):
+            print("That doesn't start with glsa_, so it isn't a service account token.")
+            continue
+        why = rejection(url, token)  # proves it works before anything is saved
+        if why is None:
+            break
+        print(f"Grafana answered {why}. Paste another, or press Ctrl+C to stop.")
     email = _git_email() or input("Email for the alerts: ").strip()
     if "@" not in email:
         raise SystemExit("that isn't an email address")
     TOKEN_FILE.touch(mode=0o600, exist_ok=True)
     TOKEN_FILE.chmod(0o600)
     TOKEN_FILE.write_text(f"GRAFANA_URL={url}\nGRAFANA_TOKEN={token}\nALERT_EMAIL={email}\n")
-    print(f"Grafana accepted it. Stack {url}, alerts to {email}.")
-    print(f"Saved to {TOKEN_FILE}.")
+    print(f"Grafana accepted it. Alerts go to {email}. Saved to {TOKEN_FILE}.")
 
 
 def main(argv: list[str] | None = None) -> int:

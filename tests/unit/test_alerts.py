@@ -7,6 +7,9 @@ import re
 import sys
 from pathlib import Path
 
+import httpx
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = json.loads((ROOT / "ops" / "alerts.json").read_text())
 RUNBOOK = (ROOT / "docs" / "runbook.md").read_text()
@@ -55,3 +58,13 @@ def test_only_the_address_line_is_taken_from_a_siblings_settings(tmp_path: Path)
     assert shared_stack([tmp_path / "missing", settings]) == "https://my-stack.grafana.net"
     settings.write_text("OTHER_SECRET=nope\n")
     assert shared_stack([settings]) is None
+
+
+def test_a_refused_token_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import alerts
+
+    for status, said in ((200, None), (401, "isn't valid"), (403, "Editor role")):
+        monkeypatch.setattr(alerts.httpx, "get", lambda *a, s=status, **k: httpx.Response(s))
+        why = alerts.rejection("https://x.grafana.net", "glsa_x")
+        assert why is None if said is None else said in str(why)

@@ -1,0 +1,59 @@
+{
+ "case_id": "absent-no-asthma-5026c09f",
+ "rep": 0,
+ "agent": "claude",
+ "model": "claude-sonnet-5-5",
+ "bound": null,
+ "question": "What onset date is recorded for asthma for Tad831 Wehner319 (born 1980-06-15)?",
+ "tool_calls": [
+  {
+   "name": "search_patients",
+   "arguments": {
+    "name": "Tad831",
+    "birth_date": "1980-06-15"
+   },
+   "is_error": false,
+   "result": {
+    "matched": 1,
+    "items": []
+   },
+   "error": null,
+   "content": null
+  },
+  {
+   "name": "list_conditions",
+   "arguments": {
+    "patient_ref": "Patient/5026c09f-b778-4375-a60e-ec3cb767e2b9"
+   },
+   "is_error": false,
+   "result": {
+    "matched": 34,
+    "items": []
+   },
+   "error": null,
+   "content": null
+  },
+  {
+   "name": "search_patients",
+   "arguments": {
+    "name": "Wehner319",
+    "condition_code": "195967001"
+   },
+   "is_error": false,
+   "result": {
+    "matched": 0,
+    "items": []
+   },
+   "error": null,
+   "content": null
+  }
+ ],
+ "outcome": "answered",
+ "answer": {
+  "status": "not_in_record",
+  "text": "Tad831 Wehner319 (born 1980-06-15) has no asthma condition in the record, so there is no asthma onset date. His 34 recorded conditions include chronic obstructive bronchitis and acute bronchitis, but none of them is asthma.",
+  "claims": []
+ },
+ "reason": null,
+ "model_turns": []
+}

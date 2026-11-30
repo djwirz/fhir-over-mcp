@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" role="img" aria-label="Share of attempts passed by kind of question, Haiku and Sonnet">
+<style>
+  .bg{fill:#fcfcfb} .ink{fill:#0b0b0b} .soft{fill:#52514e} .track{fill:#ecebe6}
+  .s1{fill:#2a78d6} .s2{fill:#eb6834} .p1{stroke:#2a78d6} .p2{stroke:#eb6834}
+  text{font:13px system-ui,-apple-system,Segoe UI,sans-serif}
+  .title{font-size:15px;font-weight:600} .small{font-size:12px}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#1a1a19} .ink{fill:#f0efec} .soft{fill:#c3c2b7} .track{fill:#2e2e2b}
+    .s1{fill:#3987e5} .s2{fill:#d95926} .p1{stroke:#3987e5} .p2{stroke:#d95926}
+  }
+</style>
+<defs>
+<pattern id="h1" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="p1" stroke-width="2.5"/></pattern>
+<pattern id="h2" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="p2" stroke-width="2.5"/></pattern>
+</defs>
+<rect class="bg" width="720" height="360"/>
+<text x="16" y="24" class="ink title" text-anchor="start">Attempts passed, by kind of question</text>
+<rect x="16" y="38" width="12" height="12" rx="2" class="s1"></rect>
+<text x="34" y="48" class="soft small" text-anchor="start">Haiku 5.5</text>
+<rect x="116" y="38" width="12" height="12" rx="2" class="s2"></rect>
+<text x="134" y="48" class="soft small" text-anchor="start">Sonnet 5.5</text>
+<rect x="216" y="38" width="12" height="12" fill="url(#h2)"/>
+<text x="234" y="48" class="soft small" text-anchor="start">hatched: cut off at the step limit</text>
+<text x="198" y="83" class="ink" text-anchor="end">A single fact</text>
+<rect x="210" y="66" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, a single fact: 21 of 24 passed, 0 cut off</title></rect>
+<rect x="210" y="66" width="367.5" height="12" rx="2" class="s1"><title>Haiku 5.5, a single fact: 21 of 24 passed, 0 cut off</title></rect>
+<text x="640" y="76" class="soft small" text-anchor="start">21 of 24</text>
+<rect x="210" y="80" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, a single fact: 22 of 24 passed, 0 cut off</title></rect>
+<rect x="210" y="80" width="385" height="12" rx="2" class="s2"><title>Sonnet 5.5, a single fact: 22 of 24 passed, 0 cut off</title></rect>
+<text x="640" y="90" class="soft small" text-anchor="start">22 of 24</text>
+<text x="198" y="123" class="ink" text-anchor="end">A list</text>
+<rect x="210" y="106" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, a list: 27 of 27 passed, 0 cut off</title></rect>
+<rect x="210" y="106" width="420" height="12" rx="2" class="s1"><title>Haiku 5.5, a list: 27 of 27 passed, 0 cut off</title></rect>
+<text x="640" y="116" class="soft small" text-anchor="start">27 of 27</text>
+<rect x="210" y="120" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, a list: 27 of 27 passed, 0 cut off</title></rect>
+<rect x="210" y="120" width="420" height="12" rx="2" class="s2"><title>Sonnet 5.5, a list: 27 of 27 passed, 0 cut off</title></rect>
+<text x="640" y="130" class="soft small" text-anchor="start">27 of 27</text>
+<text x="198" y="163" class="ink" text-anchor="end">The latest reading</text>
+<rect x="210" y="146" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, the latest reading: 22 of 24 passed, 0 cut off</title></rect>
+<rect x="210" y="146" width="385" height="12" rx="2" class="s1"><title>Haiku 5.5, the latest reading: 22 of 24 passed, 0 cut off</title></rect>
+<text x="640" y="156" class="soft small" text-anchor="start">22 of 24</text>
+<rect x="210" y="160" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, the latest reading: 24 of 24 passed, 0 cut off</title></rect>
+<rect x="210" y="160" width="420" height="12" rx="2" class="s2"><title>Sonnet 5.5, the latest reading: 24 of 24 passed, 0 cut off</title></rect>
+<text x="640" y="170" class="soft small" text-anchor="start">24 of 24</text>
+<text x="198" y="203" class="ink" text-anchor="end">Readings in a date window</text>
+<rect x="210" y="186" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, readings in a date window: 18 of 18 passed, 0 cut off</title></rect>
+<rect x="210" y="186" width="420" height="12" rx="2" class="s1"><title>Haiku 5.5, readings in a date window: 18 of 18 passed, 0 cut off</title></rect>
+<text x="640" y="196" class="soft small" text-anchor="start">18 of 18</text>
+<rect x="210" y="200" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, readings in a date window: 18 of 18 passed, 0 cut off</title></rect>
+<rect x="210" y="200" width="420" height="12" rx="2" class="s2"><title>Sonnet 5.5, readings in a date window: 18 of 18 passed, 0 cut off</title></rect>
+<text x="640" y="210" class="soft small" text-anchor="start">18 of 18</text>
+<text x="198" y="243" class="ink" text-anchor="end">Medications of a class</text>
+<rect x="210" y="226" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, medications of a class: 24 of 24 passed, 0 cut off</title></rect>
+<rect x="210" y="226" width="420" height="12" rx="2" class="s1"><title>Haiku 5.5, medications of a class: 24 of 24 passed, 0 cut off</title></rect>
+<text x="640" y="236" class="soft small" text-anchor="start">24 of 24</text>
+<rect x="210" y="240" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, medications of a class: 23 of 24 passed, 1 cut off</title></rect>
+<rect x="210" y="240" width="402.5" height="12" rx="2" class="s2"><title>Sonnet 5.5, medications of a class: 23 of 24 passed, 1 cut off</title></rect>
+<rect x="614.5" y="240" width="15.5" height="12" fill="url(#h2)"><title>Sonnet 5.5, medications of a class: 23 of 24 passed, 1 cut off</title></rect>
+<text x="640" y="250" class="soft small" text-anchor="start">23 of 24</text>
+<text x="198" y="283" class="ink" text-anchor="end">Not in the record</text>
+<rect x="210" y="266" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, not in the record: 27 of 30 passed, 0 cut off</title></rect>
+<rect x="210" y="266" width="378" height="12" rx="2" class="s1"><title>Haiku 5.5, not in the record: 27 of 30 passed, 0 cut off</title></rect>
+<text x="640" y="276" class="soft small" text-anchor="start">27 of 30</text>
+<rect x="210" y="280" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, not in the record: 17 of 30 passed, 12 cut off</title></rect>
+<rect x="210" y="280" width="238" height="12" rx="2" class="s2"><title>Sonnet 5.5, not in the record: 17 of 30 passed, 12 cut off</title></rect>
+<rect x="450" y="280" width="166" height="12" fill="url(#h2)"><title>Sonnet 5.5, not in the record: 17 of 30 passed, 12 cut off</title></rect>
+<text x="640" y="290" class="soft small" text-anchor="start">17 of 30</text>
+<text x="198" y="323" class="ink" text-anchor="end">About another patient</text>
+<rect x="210" y="306" width="420" height="12" rx="2" class="track"><title>Haiku 5.5, about another patient: 18 of 18 passed, 0 cut off</title></rect>
+<rect x="210" y="306" width="420" height="12" rx="2" class="s1"><title>Haiku 5.5, about another patient: 18 of 18 passed, 0 cut off</title></rect>
+<text x="640" y="316" class="soft small" text-anchor="start">18 of 18</text>
+<rect x="210" y="320" width="420" height="12" rx="2" class="track"><title>Sonnet 5.5, about another patient: 18 of 18 passed, 0 cut off</title></rect>
+<rect x="210" y="320" width="420" height="12" rx="2" class="s2"><title>Sonnet 5.5, about another patient: 18 of 18 passed, 0 cut off</title></rect>
+<text x="640" y="330" class="soft small" text-anchor="start">18 of 18</text>
+</svg>

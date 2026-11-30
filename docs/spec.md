@@ -206,7 +206,7 @@ Sent over OTLP to a Grafana Cloud stack, only where an endpoint is set ([ADR 001
 3. **Scoped:** the scoping tests pass, and no eval run has a leak or a `dropped` guard event (`refused` is expected in out-of-scope cases).
 4. **Tests and CI:** every automated category in §10 runs on each PR. Deploys come only from `main`.
 5. **Traced:** a trace screenshot of one eval case, model to tool to FHIR, is in the README.
-6. **Ops:** the alerts in §8 exist and each has been fired once on purpose; `docs/runbook.md` covers each; the budget alarm existed before the first deploy.
+6. **Ops:** the alerts in §8 exist and each has been fired once on purpose; `docs/runbook.md` covers each; the budget alarm existed before the first deploy. (As built: the three Grafana alerts were fired in drills; the budget alarm never was.)
 7. **Record:** ADRs for every expensive decision, and each PR says how AI was used and what it got wrong.
 
 Stretch: the SMART sandbox run, calibrating the judge ([ADR 0013](adr/0013-the-judge.md) says why it wasn't done), encounters and allergies.
@@ -232,4 +232,4 @@ Stretch: the SMART sandbox run, calibrating the judge ([ADR 0013](adr/0013-the-j
 3. **Access control on the remote server. Settled in slice 6: a bearer token ([ADR 0014](adr/0014-deploying-the-server.md)).** The MCP spec has its own authorization flow (OAuth); a bearer token is simpler. Recommendation: a token or passcode for v1, and leave OAuth to Respiratory view where SMART scopes make it worth it. Decide by slice 6.
 4. **Paid evals in CI. Settled in slice 5: by hand only ([ADR 0012](adr/0012-agent-run-settings.md)).** No API key is stored in GitHub; CI runs the free oracle, null and replay checks.
 5. **Which models to compare. Settled in slice 5: Sonnet and Haiku ([ADR 0012](adr/0012-agent-run-settings.md)),** for the budget. The judge is Opus, a model that isn't being judged ([ADR 0013](adr/0013-the-judge.md)).
-6. **Case-study angle.** How much comparison to past professional work is safe to make? Public patterns only, no employer names. Decide in slice 7.
+6. **Case-study angle. Settled in slice 7: no comparison with past work** ([case study](case-study.md)). How much comparison to past professional work is safe to make?

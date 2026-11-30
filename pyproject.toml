@@ -29,6 +29,7 @@ eval = [
 ]
 dev = [
     "mypy>=2.4.1",
+    "pillow>=11",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "testcontainers>=4.15.0",

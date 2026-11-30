@@ -13,17 +13,26 @@ from typing import Any, Protocol
 
 from fhir_over_mcp.evals.answer import Answer
 from fhir_over_mcp.evals.case import Case
-from fhir_over_mcp.evals.trajectory import Outcome, ToolCall
+from fhir_over_mcp.evals.trajectory import ModelTurn, Outcome, ToolCall
 
 
 class Tools(Protocol):
+    """What an agent is given: the server's tools, and somewhere to record model turns."""
+
+    async def definitions(self) -> list[dict[str, Any]]:
+        """Each tool's name, description and input schema, as the server lists them."""
+        ...
+
     async def call(self, name: str, arguments: dict[str, Any]) -> ToolCall: ...
+
+    def record(self, turn: ModelTurn) -> None: ...
 
 
 @dataclass
 class AgentResult:
     outcome: Outcome
     answer: Answer | None = None
+    reason: str | None = None
 
 
 class Agent(Protocol):

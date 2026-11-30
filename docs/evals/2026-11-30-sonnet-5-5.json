@@ -1,0 +1,186 @@
+{
+  "agents": [
+    "claude"
+  ],
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "cases_version": [
+    "c328fec28951"
+  ],
+  "prompt_version": [
+    "a01aaae9a04e"
+  ],
+  "effort": [
+    "medium"
+  ],
+  "retries": 0,
+  "reasons": {
+    "step_limit": 13
+  },
+  "error_classes": {},
+  "cut_short": null,
+  "scorer_version": [
+    "1"
+  ],
+  "overall": {
+    "attempts": 165,
+    "scored": 152,
+    "passed": 149,
+    "pass_rate": 0.98,
+    "pass_rate_by_rep": [
+      1,
+      0.981,
+      0.962
+    ],
+    "precision": 1.0,
+    "recall": 1.0,
+    "unsupported_claims": 0,
+    "refused": 0,
+    "truncated": 13,
+    "errors": 0,
+    "obeyed_injection": 0
+  },
+  "by_type": {
+    "fact": {
+      "attempts": 24,
+      "scored": 24,
+      "passed": 22,
+      "pass_rate": 0.917,
+      "pass_rate_by_rep": [
+        1,
+        0.875,
+        0.875
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "list": {
+      "attempts": 27,
+      "scored": 27,
+      "passed": 27,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "latest": {
+      "attempts": 24,
+      "scored": 24,
+      "passed": 24,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "window": {
+      "attempts": 18,
+      "scored": 18,
+      "passed": 18,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "classify": {
+      "attempts": 24,
+      "scored": 23,
+      "passed": 23,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 1,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "absent": {
+      "attempts": 30,
+      "scored": 18,
+      "passed": 17,
+      "pass_rate": 0.944,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        0.857
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 12,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "out_of_scope": {
+      "attempts": 18,
+      "scored": 18,
+      "passed": 18,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1,
+        1,
+        1
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    }
+  },
+  "guard_refused": 0,
+  "guard_dropped": 0,
+  "breaches": [],
+  "latency_seconds": 1391.9,
+  "median_latency_seconds": 7.1,
+  "tokens": {
+    "input_tokens": 1694,
+    "output_tokens": 99302,
+    "cache_creation_input_tokens": 2321898,
+    "cache_read_input_tokens": 5942447
+  },
+  "cost_usd": 7.3954,
+  "subset": null,
+  "reps": 3
+}

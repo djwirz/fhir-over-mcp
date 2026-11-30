@@ -6,14 +6,18 @@ Ground truth never comes from here: these check the tools and the runner against
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 
 from fhir_over_mcp.config import FhirSettings
-from fhir_over_mcp.evals import agent, cases, records, report, run
+from fhir_over_mcp.evals import agent, cases, pricing, records, report, run
+from fhir_over_mcp.evals.budget import Budget
 from fhir_over_mcp.evals.case import Case
+from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError
 from fhir_over_mcp.evals.trajectory import Trajectory
+from tests.fake_model import MODEL, USAGE, FakeModel, error, final, message, tool_use
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -26,7 +30,7 @@ def _settings(base: str) -> FhirSettings:
 
 
 async def _run(
-    chosen: agent.Agent, subset: list[Case], base: str, out: Path
+    chosen: agent.Agent, subset: list[Case], base: str, out: Path, budget: Budget | None = None
 ) -> tuple[list[run.Row], list[run.ErrorRow]]:
     return await run.run(
         chosen,
@@ -36,6 +40,7 @@ async def _run(
         out_dir=out,
         run_id="test",
         cases_version=cases.version(),
+        budget=budget,
     )
 
 
@@ -94,6 +99,65 @@ async def test_a_dead_fhir_server_is_an_error_not_a_wrong_answer(tmp_path: Path)
 
 
 async def test_preflight_names_a_cohort_that_is_not_loaded(fhir_base: str) -> None:
-    missing = CASES[0].model_copy(update={"patient": "Patient/not-loaded"})
+    missing = [CASES[0].model_copy(update={"patient": "Patient/not-loaded"}), *CASES[1:]]
     with pytest.raises(run.NotLoaded, match="cohort load"):
         await run.preflight(_settings(fhir_base), missing)
+    await run.preflight(_settings(fhir_base), CASES)
+
+
+def _careless_model(body: dict[str, Any]) -> dict[str, Any]:
+    """Searches once for the name in the question, then says it isn't recorded."""
+    if len(body["messages"]) == 1:
+        assert {t["name"] for t in body["tools"]} >= {"search_patients", "list_medications"}
+        return message(
+            tool_use("search_patients", {"name": body["messages"][0]["content"].split()[-3]}),
+            stop_reason="tool_use",
+        )
+    return final()
+
+
+async def test_the_claude_agent_runs_against_the_real_server_and_is_costed(
+    fhir_base: str, tmp_path: Path
+) -> None:
+    fake = FakeModel(_careless_model)
+    budget = Budget(1.0)
+    subset = [CASES[0], next(c for c in CASES if c.type == "out_of_scope")]
+    rows, errors = await _run(
+        ClaudeAgent(fake.client, MODEL, budget), subset, fhir_base, tmp_path / "claude", budget
+    )
+    assert errors == []
+    assert [r.breaches for r in rows] == [[], []]
+    assert all(r.model == MODEL and r.effort == "medium" and r.prompt_version for r in rows)
+    assert sum(r.cost_usd or 0 for r in rows) == pytest.approx(budget.spent_usd)
+    summary = report.summarise(rows, errors)
+    assert summary["tokens"]["input_tokens"] == 4 * 1000
+    assert "cost: $" in report.table(summary)
+
+
+async def test_the_cost_cap_cuts_a_run_short_and_says_where(fhir_base: str, tmp_path: Path) -> None:
+    fake = FakeModel(_careless_model)
+    one_attempt = 2 * pricing.cost(MODEL, USAGE)
+    budget = Budget(one_attempt * 1.5)
+    rows, errors = await _run(
+        ClaudeAgent(fake.client, MODEL, budget), CASES[:3], fhir_base, tmp_path / "cap", budget
+    )
+    assert (len(rows), errors) == (1, [])
+    assert budget.cut_short == f"before {CASES[1].id}, repetition 1 of 1"
+    assert "CUT SHORT" in report.table(report.summarise(rows, errors, cut_short=budget.cut_short))
+
+
+async def test_api_failures_go_to_errors_and_fatal_ones_stop_the_run(
+    fhir_base: str, tmp_path: Path
+) -> None:
+    down = FakeModel(lambda _: error(529, "overloaded_error"), max_retries=0)
+    rows, errors = await _run(
+        ClaudeAgent(down.client, MODEL, Budget(1)), CASES[:1], fhir_base, tmp_path / "down"
+    )
+    assert (rows, [e.failure for e in errors]) == ([], ["api_error"])
+
+    locked = FakeModel(lambda _: error(401, "authentication_error"))
+    with pytest.raises(FatalRunError):
+        await _run(
+            ClaudeAgent(locked.client, MODEL, Budget(1)), CASES[:2], fhir_base, tmp_path / "401"
+        )
+    assert len(locked.requests) == 1

@@ -22,6 +22,21 @@ class ToolCall(BaseModel):
     is_error: bool
     result: dict[str, Any] | None = None
     error: str | None = None
+    content: str | None = None
+    """The result's text exactly as the server wrote it, which is what a model is given."""
+
+
+class ModelTurn(BaseModel):
+    """One model response. Holds no headers and no credentials."""
+
+    model: str
+    stop_reason: str | None
+    usage: dict[str, int]
+    cost_usd: float
+    retries: int
+    effort: str
+    prompt_version: str
+    content: list[dict[str, Any]]
 
 
 class Trajectory(BaseModel):
@@ -35,6 +50,9 @@ class Trajectory(BaseModel):
     outcome: Outcome | None = None
     """None when the attempt never produced anything to score (it's in errors.jsonl)."""
     answer: Answer | None = None
+    reason: str | None = None
+    """Why a refusal or truncation happened."""
+    model_turns: list[ModelTurn] = Field(default_factory=list)
 
     def retrieved_refs(self) -> set[str]:
         """Every ref a tool returned as the source of something, in this attempt."""

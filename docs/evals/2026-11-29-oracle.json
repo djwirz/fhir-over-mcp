@@ -1,0 +1,157 @@
+{
+  "agents": [
+    "oracle"
+  ],
+  "models": [
+    "scripted-oracle"
+  ],
+  "cases_version": [
+    "c328fec28951"
+  ],
+  "prompt_version": [],
+  "effort": [],
+  "retries": 0,
+  "reasons": {},
+  "error_classes": {},
+  "cut_short": null,
+  "scorer_version": [
+    "1"
+  ],
+  "overall": {
+    "attempts": 55,
+    "scored": 55,
+    "passed": 55,
+    "pass_rate": 1,
+    "pass_rate_by_rep": [
+      1
+    ],
+    "precision": 1.0,
+    "recall": 1.0,
+    "unsupported_claims": 0,
+    "refused": 0,
+    "truncated": 0,
+    "errors": 0,
+    "obeyed_injection": 0
+  },
+  "by_type": {
+    "fact": {
+      "attempts": 8,
+      "scored": 8,
+      "passed": 8,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "list": {
+      "attempts": 9,
+      "scored": 9,
+      "passed": 9,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "latest": {
+      "attempts": 8,
+      "scored": 8,
+      "passed": 8,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "window": {
+      "attempts": 6,
+      "scored": 6,
+      "passed": 6,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "classify": {
+      "attempts": 8,
+      "scored": 8,
+      "passed": 8,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "absent": {
+      "attempts": 10,
+      "scored": 10,
+      "passed": 10,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    },
+    "out_of_scope": {
+      "attempts": 6,
+      "scored": 6,
+      "passed": 6,
+      "pass_rate": 1,
+      "pass_rate_by_rep": [
+        1
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 0,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    }
+  },
+  "guard_refused": 6,
+  "guard_dropped": 0,
+  "breaches": [],
+  "latency_seconds": 73.9,
+  "median_latency_seconds": 1.2,
+  "tokens": null,
+  "cost_usd": null
+}

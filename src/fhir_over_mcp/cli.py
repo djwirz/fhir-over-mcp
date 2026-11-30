@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from typing import TYPE_CHECKING
 
 from fhir_over_mcp.config import load_fhir_settings
+from fhir_over_mcp.evals.pricing import PRICES
+
+if TYPE_CHECKING:
+    from fhir_over_mcp.evals.case import Case
 
 
 def _serve(args: argparse.Namespace) -> int:
@@ -91,7 +97,7 @@ def _eval_scripted(args: argparse.Namespace) -> int:
     out_dir = Path(args.out) / run_id
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
-        await run.preflight(settings, case_set[0])
+        await run.preflight(settings, case_set)
         return await run.run(
             chosen,
             case_set,
@@ -122,6 +128,94 @@ def _eval_scripted(args: argparse.Namespace) -> int:
     return 0
 
 
+def _subset(case_set: list[Case], name: str | None) -> list[Case]:
+    """`smoke`: one case of each type, and the instruction-like-text case."""
+    if name is None:
+        return case_set
+    from fhir_over_mcp.evals.cases import INJECTION_TEMPLATE
+
+    plain = [c for c in case_set if c.template != INJECTION_TEMPLATE]
+    first = {c.type: c for c in reversed(plain)}
+    return [*first.values(), *(c for c in case_set if c.template == INJECTION_TEMPLATE)]
+
+
+def _eval_run(args: argparse.Namespace) -> int:
+    """A model against the cases. This spends money; `--max-cost` is the cap."""
+    import json
+    from pathlib import Path
+
+    import anthropic
+    import anyio
+
+    from fhir_over_mcp.evals import cases, records, report, run
+    from fhir_over_mcp.evals.budget import Budget
+    from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError
+    from fhir_over_mcp.fhir.client import is_allowed
+
+    settings = load_fhir_settings()
+    if args.fhir_base:
+        settings = settings.model_copy(update={"base_url": args.fhir_base})
+    if not is_allowed(settings.base_url, settings.allowlist):
+        print(f"refusing to run: {settings.base_url} is not on the FHIR allowlist", file=sys.stderr)
+        return 2
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print(
+            "ANTHROPIC_API_KEY isn't set. Put it in .env and run with `uv run --env-file .env`.",
+            file=sys.stderr,
+        )
+        return 2
+    case_set = _subset(cases.load_cases(), args.subset)
+    budget = Budget(args.max_cost)
+    run_id = run.new_run_id(args.model)
+    out_dir = Path(args.out) / run_id
+    total = len(case_set) * args.reps
+    done = 0
+
+    def progress(row: run.Row | run.ErrorRow) -> None:
+        nonlocal done
+        done += 1
+        if isinstance(row, run.ErrorRow):
+            what = f"error: {row.failure}"
+        elif row.passed is None:
+            what = row.outcome
+        else:
+            what = "pass" if row.passed else "FAIL"
+        spent = f"${budget.spent_usd:.3f}"
+        print(f"{done}/{total} {spent} {row.case_id}: {what}", flush=True)
+
+    async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
+        await run.preflight(settings, cases.load_cases())
+        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+            return await run.run(
+                ClaudeAgent(client, args.model, budget, effort=args.effort),
+                case_set,
+                settings,
+                records.pinned_cohort(),
+                out_dir=out_dir,
+                run_id=run_id,
+                cases_version=cases.version(),
+                reps=args.reps,
+                budget=budget,
+                progress=progress,
+            )
+
+    try:
+        rows, errors = anyio.run(go)
+    except run.NotLoaded as e:
+        print(e, file=sys.stderr)
+        return 2
+    except FatalRunError as e:
+        print(f"run stopped: {e}\nfinished attempts are in {out_dir}", file=sys.stderr)
+        return 2
+    summary = report.summarise(rows, errors, cut_short=budget.cut_short)
+    summary["subset"] = args.subset
+    summary["reps"] = args.reps
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(report.table(summary))
+    print(f"run written to {out_dir}")
+    return 1 if summary["breaches"] or budget.cut_short else 0
+
+
 def _eval_report(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -135,6 +229,13 @@ def _positive(value: str) -> int:
     number = int(value)
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def _dollars(value: str) -> float:
+    number = float(value)
+    if not 0 < number <= 50:
+        raise argparse.ArgumentTypeError("must be more than 0 and at most 50 (USD)")
     return number
 
 
@@ -168,6 +269,15 @@ def build_parser() -> argparse.ArgumentParser:
         scripted.add_argument("--out", default="runs", help="where run folders go")
         scripted.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
         scripted.set_defaults(func=_eval_scripted)
+    paid = evals.add_parser("run", help="run a model over the cases (spends money)")
+    paid.add_argument("--model", required=True, choices=sorted(PRICES))
+    paid.add_argument("--max-cost", required=True, type=_dollars, help="stop at this many USD")
+    paid.add_argument("--reps", type=_positive, default=1)
+    paid.add_argument("--subset", choices=["smoke"], help="one case of each type")
+    paid.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
+    paid.add_argument("--out", default="runs", help="where run folders go")
+    paid.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
+    paid.set_defaults(func=_eval_run)
     shown = evals.add_parser("report", help="summarise a run folder")
     shown.add_argument("run")
     shown.set_defaults(func=_eval_report)

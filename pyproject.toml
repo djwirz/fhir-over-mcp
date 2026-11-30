@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "A read-only, patient-scoped MCP server over a synthetic FHIR record, with an eval suite scored against code-derived ground truth."
 requires-python = "==3.12.*"
 dependencies = [
+    "anthropic>=2.14.0",
     "httpx>=0.28.1",
     "mcp>=2.3.0,<3",
     "pydantic>=2.14.4",
@@ -51,4 +52,4 @@ markers = ["integration: needs a running HAPI FHIR server (Docker)"]
 addopts = "-m 'not integration' --strict-markers"
 
 [tool.uv.sources]
-synthetic-cohort = { git = "https://github.com/djwirz/synthetic-cohort", tag = "v0.1.0" }
+synthetic-cohort = { git = "https://github.com/djwirz/synthetic-cohort", tag = "v0.2.0" }

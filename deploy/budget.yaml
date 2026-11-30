@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  fhir-over-mcp: the monthly budget alarm that exists before anything is deployed (spec §11.6,
+  ADR 0014). Always in us-east-1, where CloudFormation can manage budgets.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    NoEcho: true
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+
+Resources:
+  # Covers the whole account's spend, not only this project's.
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: fhir-over-mcp-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        # Count what is used before credits, or a free-plan account would never alert.
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]

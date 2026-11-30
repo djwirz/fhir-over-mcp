@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run, but never stops a deploy on main halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -67,3 +68,50 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+
+  # Only from main, only once everything above passed, and only after deploy/bootstrap.sh has
+  # made the budget alarm and set these variables (ADR 0014).
+  deploy:
+    name: Deploy and smoke test
+    needs: [checks, integration, gitleaks]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - run: deploy/package.sh
+      - name: Deploy
+        env:
+          BUCKET: ${{ vars.AWS_ARTIFACT_BUCKET }}
+          FUNCTION_ROLE: ${{ vars.AWS_FUNCTION_ROLE }}
+          BOUND_PATIENT: ${{ vars.MCP_PATIENT }}
+          RESERVED: ${{ vars.RESERVED_CONCURRENCY || '2' }}
+        run: |
+          test -n "$MCP_TOKEN" || { echo "the MCP_TOKEN secret isn't set" >&2; exit 1; }
+          digest=$(printf '%s' "$MCP_TOKEN" | sha256sum | cut -d' ' -f1)
+          aws cloudformation package --template-file deploy/app.yaml \
+            --s3-bucket "$BUCKET" --output-template-file build/app.yaml > /dev/null
+          aws cloudformation deploy --template-file build/app.yaml --stack-name fhir-over-mcp \
+            --no-fail-on-empty-changeset --parameter-overrides \
+            "FunctionRoleArn=$FUNCTION_ROLE" "TokenSha256=$digest" \
+            "BoundPatient=$BOUND_PATIENT" "ReservedConcurrency=$RESERVED"
+      - name: Smoke test
+        run: |
+          url=$(aws cloudformation describe-stacks --stack-name fhir-over-mcp \
+            --query "Stacks[0].Outputs[?OutputKey=='McpUrl'].OutputValue" --output text)
+          # This log is public. The token protects the server; the address needn't be handed out.
+          echo "::add-mask::$url"
+          uv sync --locked
+          uv run python scripts/smoke.py "$url"
+

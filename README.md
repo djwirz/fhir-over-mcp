@@ -70,6 +70,16 @@ Then open this folder in Claude Code. It finds `.mcp.json` and asks whether to e
 
 The server is read-only and talks only to FHIR servers on its allowlist (`config/default.toml`). The five tools are described in [docs/spec.md](docs/spec.md) §4.
 
+## Over HTTP
+
+The same server can be served over Streamable HTTP, behind a bearer token:
+
+```bash
+MCP_TOKEN=$(openssl rand -hex 32) uv run fhir-over-mcp serve --http
+```
+
+It listens on `http://127.0.0.1:8000/mcp`. Deploying it to AWS Lambda is described in [docs/deploy.md](docs/deploy.md).
+
 ## Patient-context mode
 
 To bind the server to one patient, add `--patient` with a ref that `search_patients` returned:

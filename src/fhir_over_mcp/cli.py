@@ -11,11 +11,14 @@ from fhir_over_mcp.config import load_fhir_settings
 from fhir_over_mcp.evals.pricing import AGENT_MODELS
 
 if TYPE_CHECKING:
+    from mcp.server import MCPServer
+
     from fhir_over_mcp.evals.case import Case
 
 
 def _serve(args: argparse.Namespace) -> int:
-    """Run the MCP server over stdio. Refuses to start off the allowlist (invariant 2)."""
+    """Run the MCP server over stdio, or over HTTP with `--http`. Refuses to start off the
+    allowlist (invariant 2)."""
     import logging
 
     from fhir_over_mcp.fhir.client import is_allowed
@@ -37,15 +40,42 @@ def _serve(args: argparse.Namespace) -> int:
         )
         return 2
     scope = None
-    # `is not None`, so an empty `--patient` refuses to start rather than starting unbound.
-    if args.patient is not None:
+    patient = args.patient
+    if patient is None and args.http:
+        # A deployment is bound by setting, since there's no command line to change (ADR 0014).
+        patient = os.environ.get("MCP_PATIENT")
+    # `is not None`, so an empty value refuses to start rather than starting unbound.
+    if patient is not None:
         try:
-            scope = PatientScope(args.patient)
+            scope = PatientScope(patient)
         except ValueError as e:
             print(f"refusing to start: --patient is {e}", file=sys.stderr)
             return 2
         logging.getLogger("fhir_over_mcp").info("patient-context mode: bound to %s", scope.ref)
-    build_server(settings, scope=scope).run()
+    server = build_server(settings, scope=scope)
+    if not args.http:
+        server.run()
+        return 0
+    return _serve_http(args, server)
+
+
+def _serve_http(args: argparse.Namespace, server: MCPServer) -> int:
+    import uvicorn
+
+    from fhir_over_mcp.server import http
+
+    try:
+        digest = http.token_digest(os.environ)
+    except ValueError as e:
+        print(f"refusing to start: {e}", file=sys.stderr)
+        return 2
+    if args.any_host:
+        app = http.build_http_app(server, digest, allowed_hosts=None)
+    elif args.allowed_host:
+        app = http.build_http_app(server, digest, allowed_hosts=args.allowed_host)
+    else:
+        app = http.build_http_app(server, digest)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 
 
@@ -374,10 +404,26 @@ def _add_case_set(parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fhir-over-mcp")
     commands = parser.add_subparsers(dest="command", required=True)
-    serve = commands.add_parser("serve", help="run the MCP server over stdio")
+    serve = commands.add_parser("serve", help="run the MCP server (stdio, or --http)")
     serve.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
     serve.add_argument(
         "--patient", help="patient-context mode: bind to one patient, e.g. Patient/123"
+    )
+    serve.add_argument(
+        "--http",
+        action="store_true",
+        help="serve over Streamable HTTP; needs MCP_TOKEN_SHA256 or MCP_TOKEN",
+    )
+    serve.add_argument("--host", default="127.0.0.1", help="address to listen on (--http)")
+    serve.add_argument("--port", type=_positive, default=8000, help="port (--http)")
+    hosts = serve.add_mutually_exclusive_group()
+    hosts.add_argument(
+        "--allowed-host",
+        action="append",
+        help="Host header to accept, repeatable; the default is loopback names only",
+    )
+    hosts.add_argument(
+        "--any-host", action="store_true", help="accept any Host header (behind a function URL)"
     )
     serve.set_defaults(func=_serve)
     cohort = commands.add_parser("cohort", help="the pinned Synthea cohort").add_subparsers(

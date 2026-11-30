@@ -7,6 +7,8 @@ What to do when an alert emails you. The first three come from Grafana, from [op
 - Traces and metrics: the Grafana stack, service `fhir-over-mcp`.
 - Whether it's up: the badge in the README, or `MCP_TOKEN=$(cat ~/.fhir-over-mcp-token) uv run python scripts/smoke.py <url ending /mcp>`.
 
+The drills ran one long-lived process each, so they didn't show how the rules read counts from many short-lived Lambda copies.
+
 The counts behind the alerts are kept by each running copy since it started, and looked at over ten minutes. A copy that stays busy keeps its count, so an alert can outlast its cause by as long as that copy lives.
 
 ## FHIR requests are failing
@@ -38,7 +40,9 @@ Each Grafana alert is fired once on purpose with `scripts/drill.py`, which runs 
 
 | Alert | How it is fired | Fired |
 |---|---|---|
-| FHIR requests are failing | `drill.py fhir-errors` | not yet |
-| The scope guard dropped a record | `drill.py dropped` | not yet |
-| The scope guard refused a request | `drill.py refused` | not yet |
-| Budget | A threshold below the month's spend | not yet |
+| FHIR requests are failing | `drill.py fhir-errors` | 2026-11-30, about 19:51 UTC |
+| The scope guard dropped a record | `drill.py dropped` | 2026-11-30, about 19:49 UTC |
+| The scope guard refused a request | `drill.py refused` | 2026-11-30, about 19:49 UTC |
+| Budget | A threshold below the month's spend | not fired |
+
+The Grafana times are when the rule was seen firing in Grafana; the owner confirmed the alert emails arrived. The budget alarm exists but hasn't been fired: AWS compares spend with it only a few times a day, and the month it was made in ended that day, so there was no spend left to cross a lowered threshold.

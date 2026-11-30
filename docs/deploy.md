@@ -13,6 +13,10 @@ It shows the account and region (`us-east-2` unless `AWS_REGION` says otherwise)
 
 Check the budget appears under Billing → Budgets before the first deploy.
 
+## If the deploy job fails
+- **`Not authorized to perform sts:AssumeRoleWithWebIdentity`:** the role doesn't trust the identity GitHub presented. Run the bootstrap again, which asks GitHub for it, then re-run the job.
+- **The stack is in `ROLLBACK_COMPLETE`:** its first creation failed, and it can't be updated. Delete the `fhir-over-mcp` stack (`aws cloudformation delete-stack --stack-name fhir-over-mcp --region us-east-2`), fix the cause and re-run the job.
+
 ## Every merge
 CI deploys after its other jobs pass, then runs `scripts/smoke.py`: no token is refused; with it, the five tools are listed and a search answers.
 

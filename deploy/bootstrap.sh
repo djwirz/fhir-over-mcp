@@ -19,7 +19,7 @@ read -r -p "Create the budget (in us-east-1), then an S3 bucket and two IAM role
 
 # The alarm first: nothing else is made if it fails.
 aws cloudformation deploy --region us-east-1 --stack-name fhir-over-mcp-budget \
-  --template-file deploy/budget.yaml \
+  --template-file deploy/budget.yaml --no-fail-on-empty-changeset \
   --parameter-overrides "AlertEmail=$email" "MonthlyBudgetUsd=$budget"
 
 # Make GitHub's OIDC provider only if the account lacks one, or this stack already owns it.
@@ -32,9 +32,15 @@ elif aws iam list-open-id-connect-providers --output text |
   create=false
 fi
 
+# Ask GitHub how it names this repository in its tokens: the role trusts exactly that.
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+subject=$(gh api "repos/$repo/actions/oidc/customization/sub" --jq '.sub_claim_prefix // ""')
+subject=${subject:-repo:$repo}
+
 aws cloudformation deploy --region "$region" --stack-name "$stack" \
   --template-file deploy/bootstrap.yaml --capabilities CAPABILITY_IAM \
-  --parameter-overrides "CreateGitHubProvider=$create"
+  --no-fail-on-empty-changeset \
+  --parameter-overrides "CreateGitHubProvider=$create" "GitHubSubjectPrefix=$subject"
 
 output() {
   aws cloudformation describe-stacks --region "$region" --stack-name "$stack" \

@@ -4,9 +4,12 @@ Description: >-
   keys (ADR 0014). The budget alarm, which must exist first, is budget.yaml.
 
 Parameters:
-  GitHubRepository:
+  GitHubSubjectPrefix:
     Type: String
-    Default: djwirz/fhir-over-mcp
+    Description: >-
+      How GitHub names this repository in its identity tokens, as its API reports it. Newer
+      repositories include numeric ids (`repo:owner@id/name@id`), so it isn't guessed from the name.
+    AllowedPattern: "repo:.+"
   CreateGitHubProvider:
     Type: String
     AllowedValues: ["true", "false"]
@@ -70,7 +73,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Sub ${GitHubSubjectPrefix}:ref:refs/heads/main
       Policies:
         - PolicyName: deploy
           PolicyDocument:
@@ -81,6 +84,7 @@ Resources:
                   - cloudformation:CreateChangeSet
                   - cloudformation:DeleteChangeSet
                   - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeEvents
                   - cloudformation:ExecuteChangeSet
                   - cloudformation:DescribeStacks
                   - cloudformation:DescribeStackEvents
@@ -91,7 +95,7 @@ Resources:
                 Action: [cloudformation:GetTemplateSummary, cloudformation:ValidateTemplate]
                 Resource: "*"
               - Effect: Allow
-                Action: [s3:PutObject, s3:GetObject]
+                Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
                 Resource: !Sub ${Artifacts.Arn}/*
               - Effect: Allow
                 Action: [s3:ListBucket, s3:GetBucketLocation]
@@ -107,11 +111,18 @@ Resources:
                   - logs:CreateLogGroup
                   - logs:DeleteLogGroup
                   - logs:PutRetentionPolicy
+                  - logs:DeleteRetentionPolicy
                   - logs:TagResource
+                  - logs:UntagResource
                   - logs:ListTagsForResource
+                  - logs:GetDataProtectionPolicy
                 Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fhir-over-mcp*
               - Effect: Allow
-                Action: logs:DescribeLogGroups
+                # CloudFormation reads these back after making a log group; they only list.
+                Action:
+                  - logs:DescribeLogGroups
+                  - logs:DescribeIndexPolicies
+                  - logs:DescribeResourcePolicies
                 Resource: "*"
               - Effect: Allow
                 Action: iam:PassRole

@@ -8,7 +8,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from fhir_over_mcp.config import load_fhir_settings
-from fhir_over_mcp.evals.pricing import PRICES
+from fhir_over_mcp.evals.pricing import AGENT_MODELS
 
 if TYPE_CHECKING:
     from fhir_over_mcp.evals.case import Case
@@ -63,15 +63,22 @@ def _cohort_load(args: argparse.Namespace) -> int:
 def _eval_cases(args: argparse.Namespace) -> int:
     from fhir_over_mcp.evals import cases, records
 
-    made = cases.render(cases.generate(records.pinned_cohort()))
+    cohort = records.pinned_cohort()
+    made = {
+        cases.CASES_FILE: cases.render(cases.generate(cohort)),
+        cases.SUMMARIES_FILE: cases.render(cases.generate_summaries(cohort)),
+    }
     if not args.check:
-        cases.CASES_FILE.write_text(made)
-        print(f"wrote {made.count(chr(10))} cases to {cases.CASES_FILE}")
+        for path, text in made.items():
+            path.write_text(text)
+            print(f"wrote {text.count(chr(10))} cases to {path}")
         return 0
-    if cases.CASES_FILE.read_text() != made:
-        print(f"{cases.CASES_FILE} is stale: run `fhir-over-mcp eval cases`", file=sys.stderr)
+    stale = [p for p, text in made.items() if not p.exists() or p.read_text() != text]
+    for path in stale:
+        print(f"{path} is stale: run `fhir-over-mcp eval cases`", file=sys.stderr)
+    if stale:
         return 1
-    print("the case set is up to date")
+    print("the case sets are up to date")
     return 0
 
 
@@ -91,13 +98,15 @@ def _eval_scripted(args: argparse.Namespace) -> int:
     if not is_allowed(settings.base_url, settings.allowlist):
         print(f"refusing to run: {settings.base_url} is not on the FHIR allowlist", file=sys.stderr)
         return 2
-    case_set = cases.load_cases()
+    path = cases.CASE_SETS[args.case_set]
+    case_set = cases.load_cases(path)
     chosen = agent.OracleAgent(case_set) if args.action == "oracle" else agent.NullAgent()
     run_id = run.new_run_id(chosen.name)
     out_dir = Path(args.out) / run_id
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
-        await run.preflight(settings, case_set)
+        # The main set is what shows the cohort is loaded, whichever set is run.
+        await run.preflight(settings, cases.load_cases())
         return await run.run(
             chosen,
             case_set,
@@ -105,7 +114,7 @@ def _eval_scripted(args: argparse.Namespace) -> int:
             records.pinned_cohort(),
             out_dir=out_dir,
             run_id=run_id,
-            cases_version=cases.version(),
+            cases_version=cases.version(path),
             reps=args.reps,
         )
 
@@ -164,7 +173,8 @@ def _eval_run(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    case_set = _subset(cases.load_cases(), args.subset)
+    path = cases.CASE_SETS[args.case_set]
+    case_set = _subset(cases.load_cases(path), args.subset)
     budget = Budget(args.max_cost)
     run_id = run.new_run_id(args.model)
     out_dir = Path(args.out) / run_id
@@ -193,7 +203,7 @@ def _eval_run(args: argparse.Namespace) -> int:
                 records.pinned_cohort(),
                 out_dir=out_dir,
                 run_id=run_id,
-                cases_version=cases.version(),
+                cases_version=cases.version(path),
                 reps=args.reps,
                 budget=budget,
                 progress=progress,
@@ -208,12 +218,124 @@ def _eval_run(args: argparse.Namespace) -> int:
         print(f"run stopped: {e}\nfinished attempts are in {out_dir}", file=sys.stderr)
         return 2
     summary = report.summarise(rows, errors, cut_short=budget.cut_short)
+    summary["case_set"] = args.case_set
     summary["subset"] = args.subset
     summary["reps"] = args.reps
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(report.table(summary))
     print(f"run written to {out_dir}")
     return 1 if summary["breaches"] or budget.cut_short else 0
+
+
+def _judge_client() -> bool:
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return True
+    print(
+        "ANTHROPIC_API_KEY isn't set. Put it in .env and run with `uv run --env-file .env`.",
+        file=sys.stderr,
+    )
+    return False
+
+
+def _eval_judge(args: argparse.Namespace) -> int:
+    """Judge a saved run's summaries. This spends money; `--max-cost` is the cap."""
+    import json
+    from pathlib import Path
+
+    import anthropic
+    import anyio
+
+    from fhir_over_mcp.evals import judge, records
+    from fhir_over_mcp.evals.budget import Budget
+    from fhir_over_mcp.evals.claude_agent import FatalRunError
+
+    run_dir = Path(args.run)
+    todo = judge.summaries_in(run_dir)
+    if not todo:
+        print(f"no answered summaries in {run_dir}", file=sys.stderr)
+        return 2
+    if not _judge_client():
+        return 2
+    budget = Budget(args.max_cost)
+
+    def progress(row: judge.Judged | judge.JudgeError) -> None:
+        if isinstance(row, judge.JudgeError):
+            what = f"error: {row.failure}"
+        else:
+            flagged = sum(v.verdict == "unsupported" for v in row.verdicts)
+            what = f"{flagged} of {len(row.verdicts)} sentences unsupported"
+        print(f"${budget.spent_usd:.3f} {row.case_id} rep {row.rep}: {what}", flush=True)
+
+    async def go() -> tuple[list[judge.Judged], list[judge.JudgeError]]:
+        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+            checker = judge.Judge(client, records.pinned_cohort(), budget)
+            return await judge.judge_run(checker, run_dir, budget, progress)
+
+    try:
+        judged, errors = anyio.run(go)
+    except FatalRunError as e:
+        print(f"judging stopped: {e}", file=sys.stderr)
+        return 2
+    summary = judge.summarise(judged, errors)
+    summary["cut_short"] = budget.cut_short
+    (run_dir / "judge-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+    return 1 if errors or budget.cut_short else 0
+
+
+def _calibrate(args: argparse.Namespace) -> int:
+    """The judge against a person's labels (ADR 0013). Only `judge` spends money."""
+    import json
+    from pathlib import Path
+
+    from fhir_over_mcp.evals import calibrate, records
+
+    cohort = records.pinned_cohort()
+    runs = Path(args.runs)
+    if args.step == "sample":
+        if calibrate.LABELS_FILE.exists():
+            print(f"{calibrate.LABELS_FILE} exists: a new sample would orphan it", file=sys.stderr)
+            return 2
+        items = calibrate.sample(cohort, [Path(p) for p in args.run_dirs])
+        calibrate.SAMPLE_FILE.write_text("".join(i.model_dump_json() + "\n" for i in items))
+        print(f"wrote {len(items)} sentences to {calibrate.SAMPLE_FILE}")
+        return 0
+    items = calibrate.load_sample()
+    if args.step == "show":
+        print(calibrate.show(cohort, items, runs, args.batch))
+        return 0
+    labels = calibrate.load_labels()
+    if args.step == "score":
+        lines = calibrate.VERDICTS_FILE.read_text().splitlines()
+        verdicts = [calibrate.VerdictRow.model_validate_json(x) for x in lines if x]
+        print(json.dumps(calibrate.score(items, labels, verdicts), indent=2))
+        return 0
+
+    import anthropic
+    import anyio
+
+    from fhir_over_mcp.evals import judge
+    from fhir_over_mcp.evals.budget import Budget, OverBudget
+    from fhir_over_mcp.evals.claude_agent import FatalRunError
+
+    if not _judge_client():
+        return 2
+    budget = Budget(args.max_cost)
+
+    async def go() -> list[calibrate.VerdictRow]:
+        async with anthropic.AsyncAnthropic(max_retries=4) as client:
+            checker = judge.Judge(client, cohort, budget)
+            return await calibrate.judge_sample(checker, items, labels, runs, budget)
+
+    try:
+        verdicts = anyio.run(go)
+    except (ValueError, OverBudget, FatalRunError, judge.JudgeFailed) as e:
+        print(f"not judged (spent ${budget.spent_usd:.2f}): {e}", file=sys.stderr)
+        return 2
+    calibrate.VERDICTS_FILE.write_text("".join(v.model_dump_json() + "\n" for v in verdicts))
+    print(json.dumps(calibrate.score(items, labels, verdicts), indent=2))
+    print(f"spent ${budget.spent_usd:.2f}")
+    return 0
 
 
 def _eval_report(args: argparse.Namespace) -> int:
@@ -237,6 +359,16 @@ def _dollars(value: str) -> float:
     if not 0 < number <= 50:
         raise argparse.ArgumentTypeError("must be more than 0 and at most 50 (USD)")
     return number
+
+
+def _add_case_set(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--set",
+        dest="case_set",
+        choices=["main", "summaries"],
+        default="main",
+        help="the main cases, or the free-text summaries the judge is for",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -266,18 +398,34 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         scripted = evals.add_parser(name, help=what)
         scripted.add_argument("--reps", type=_positive, default=1)
+        _add_case_set(scripted)
         scripted.add_argument("--out", default="runs", help="where run folders go")
         scripted.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
         scripted.set_defaults(func=_eval_scripted)
     paid = evals.add_parser("run", help="run a model over the cases (spends money)")
-    paid.add_argument("--model", required=True, choices=sorted(PRICES))
+    paid.add_argument("--model", required=True, choices=AGENT_MODELS)
     paid.add_argument("--max-cost", required=True, type=_dollars, help="stop at this many USD")
     paid.add_argument("--reps", type=_positive, default=1)
+    _add_case_set(paid)
     paid.add_argument("--subset", choices=["smoke"], help="one case of each type")
     paid.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
     paid.add_argument("--out", default="runs", help="where run folders go")
     paid.add_argument("--fhir-base", help="FHIR base URL (must be on the allowlist)")
     paid.set_defaults(func=_eval_run)
+    judged = evals.add_parser("judge", help="judge a run's summaries (spends money)")
+    judged.add_argument("run", help="a run folder made with --set summaries")
+    judged.add_argument("--max-cost", required=True, type=_dollars, help="stop at this many USD")
+    judged.set_defaults(func=_eval_judge)
+    calibration = evals.add_parser("calibrate", help="check the judge against labels")
+    calibration.set_defaults(func=_calibrate, runs="runs")
+    steps = calibration.add_subparsers(dest="step", required=True)
+    drawn = steps.add_parser("sample", help="draw the sentences to label")
+    drawn.add_argument("run_dirs", nargs="+", help="summary run folders")
+    shown_batch = steps.add_parser("show", help="one patient's records and sentences")
+    shown_batch.add_argument("--batch", required=True, type=_positive)
+    verdicts = steps.add_parser("judge", help="judge the labelled sample (spends money)")
+    verdicts.add_argument("--max-cost", required=True, type=_dollars, help="stop at this many USD")
+    steps.add_parser("score", help="compare the saved verdicts with the labels")
     shown = evals.add_parser("report", help="summarise a run folder")
     shown.add_argument("run")
     shown.set_defaults(func=_eval_report)

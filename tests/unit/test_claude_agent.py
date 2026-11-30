@@ -191,4 +191,4 @@ def test_cost_arithmetic() -> None:
 
 def test_a_model_without_a_price_is_refused() -> None:
     with pytest.raises(ValueError, match="no price"):
-        ClaudeAgent(FakeModel(scripted()).client, "claude-opus-5-5", Budget(1))
+        ClaudeAgent(FakeModel(scripted()).client, "claude-unpriced-1", Budget(1))

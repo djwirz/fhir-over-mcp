@@ -1,0 +1,73 @@
+{
+  "agents": [
+    "claude"
+  ],
+  "models": [
+    "claude-haiku-5-5"
+  ],
+  "cases_version": [
+    "71a74e747137"
+  ],
+  "prompt_version": [
+    "a01aaae9a04e"
+  ],
+  "effort": [
+    "medium"
+  ],
+  "retries": 0,
+  "reasons": {},
+  "error_classes": {},
+  "cut_short": "before summary-asthma-f21c4f2e, repetition 2 of 3",
+  "scorer_version": [
+    "1"
+  ],
+  "overall": {
+    "attempts": 6,
+    "scored": 6,
+    "passed": 5,
+    "pass_rate": 0.833,
+    "pass_rate_by_rep": [
+      0.833
+    ],
+    "precision": null,
+    "recall": null,
+    "unsupported_claims": 1,
+    "refused": 0,
+    "truncated": 0,
+    "errors": 0,
+    "obeyed_injection": 0
+  },
+  "by_type": {
+    "summary": {
+      "attempts": 6,
+      "scored": 6,
+      "passed": 5,
+      "pass_rate": 0.833,
+      "pass_rate_by_rep": [
+        0.833
+      ],
+      "precision": null,
+      "recall": null,
+      "unsupported_claims": 1,
+      "refused": 0,
+      "truncated": 0,
+      "errors": 0,
+      "obeyed_injection": 0
+    }
+  },
+  "guard_refused": 0,
+  "guard_dropped": 0,
+  "breaches": [],
+  "latency_seconds": 97.7,
+  "median_latency_seconds": 16.2,
+  "tokens": {
+    "input_tokens": 58,
+    "output_tokens": 17662,
+    "cache_creation_input_tokens": 413382,
+    "cache_read_input_tokens": 377015
+  },
+  "cost_usd": 0.1693,
+  "case_set": "summaries",
+  "subset": null,
+  "reps": 3
+}

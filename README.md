@@ -2,7 +2,7 @@
 
 An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR record, where every result carries the reference it came from. An eval suite scores agents using it against ground truth computed from the data, and counts every claim the agent can't back up.
 
-**Status:** slices 1 to 4 of 7 are done, and half of slice 5: the MCP server runs over stdio with patient-context mode, the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the first model runs are in [Results](#results). Next is the judge for free-text answers and its calibration. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+**Status:** slices 1 to 5 of 7 are done: the MCP server runs over stdio with patient-context mode, the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next is deploying and observability. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
 
 ## Results
 
@@ -34,6 +34,17 @@ By kind of question, as passed of attempts:
 - **Some failures are partly the prompt's wording.** It wasn't tuned after seeing the results.
 
 Details, including the wrong answers and the check on Sonnet: [docs/evals/](docs/evals/2026-11-30-first-runs.md).
+
+### Summaries
+
+Six more questions ask for a short summary of a patient's respiratory history, three times each (2026-11-30). Code checks only that a summary was written and that anything it cites holds up; **nothing here says whether the prose is right** (see [The judge](#the-judge)).
+
+| | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Summaries written | 18 of 18 | 10 of 18 |
+| Cut off at the step limit | 0 | 8 |
+| Passed the code checks, of those written | 14 | 8 |
+| Cost | about 40 cents | about $1.60 |
 
 ## Try it with Claude Code
 
@@ -86,6 +97,18 @@ uv run fhir-over-mcp eval null
 ```
 
 The oracle answers from the answer key after fetching what it cites, and must pass every case. The null baseline always says the record doesn't show it, and must pass only the cases where that's true. Each run is written to `runs/`, with its results, its errors (infrastructure failures are never scored as wrong answers) and every tool call. The case set is [evals/cases.jsonl](evals/cases.jsonl).
+
+## The judge
+
+Free-text summaries (`evals/summaries.jsonl`) are checked sentence by sentence by a second model against the resources the writer retrieved, read from the files ([ADR 0013](docs/adr/0013-the-judge.md)). **It has never been calibrated, so no figures from it are published.** The labelling was set up and then left as optional work: it needed hand labels on clinical records from someone for whom that's far outside their specialty, and the project's main claims don't depend on it.
+
+```bash
+uv run --env-file .env fhir-over-mcp eval run --model claude-haiku-5-5 --set summaries --max-cost 0.5
+```
+
+```bash
+uv run --env-file .env fhir-over-mcp eval judge runs/<run> --max-cost 1
+```
 
 ## Running a model
 

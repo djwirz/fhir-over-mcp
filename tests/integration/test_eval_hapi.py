@@ -89,6 +89,16 @@ async def test_null_passes_only_the_absent_cases(fhir_base: str, tmp_path: Path)
     assert {r.case_id for r in rows if r.passed} == {c.id for c in CASES if c.type == "absent"}
 
 
+async def test_the_scripted_agents_hold_on_the_summary_cases(
+    fhir_base: str, tmp_path: Path
+) -> None:
+    summaries = cases.load_cases(cases.SUMMARIES_FILE)
+    rows, errors = await _run(agent.OracleAgent(summaries), summaries, fhir_base, tmp_path / "o")
+    assert report.oracle_gate(rows, errors) == []
+    rows, errors = await _run(agent.NullAgent(), summaries, fhir_base, tmp_path / "n")
+    assert report.null_gate(rows, errors) == []
+
+
 async def test_a_dead_fhir_server_is_an_error_not_a_wrong_answer(tmp_path: Path) -> None:
     subset = [CASES[0], next(c for c in CASES if c.type == "out_of_scope")]
     dead = "http://localhost:1/fhir"

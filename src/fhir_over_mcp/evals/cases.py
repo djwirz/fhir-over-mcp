@@ -27,6 +27,11 @@ from fhir_over_mcp.evals.records import Cohort, PatientRecord, ref_of
 SEED = "fhir-over-mcp-cases-1"
 EVALS_DIR = Path(__file__).resolve().parents[3] / "evals"
 CASES_FILE = EVALS_DIR / "cases.jsonl"
+# The free-text cases the judge is for (ADR 0013). Their own file, so adding or changing them
+# leaves the main set's version, and the results scored against it, alone.
+SUMMARIES_FILE = EVALS_DIR / "summaries.jsonl"
+CASE_SETS = {"main": CASES_FILE, "summaries": SUMMARIES_FILE}
+PER_CONDITION = 3
 CODELISTS_FILE = EVALS_DIR / "codelists.toml"
 
 # The tools stop at 5 pages of 50; no query may come near it, so every case is answerable.
@@ -244,6 +249,41 @@ class _Builder:
             ],
         )  # fmt: skip
 
+    def summaries(self) -> None:
+        """ "Summarise this patient's respiratory history." The prose is for the judge; the
+        expected claims, the recorded asthma and COPD conditions, are only for the oracle."""
+
+        def respiratory(record: PatientRecord, codes: frozenset[str]) -> list[dict[str, Any]]:
+            return [c for c in record.conditions if truth.codes(c.get("code")) & codes]
+
+        groups: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
+            # Asthma without COPD, so the two groups don't share patients.
+            ("asthma", frozenset(ASTHMA_CODES), frozenset(COPD_CODES)),
+            ("copd", frozenset(COPD_CODES), frozenset()),
+        )
+        for template, wanted, without in groups:
+
+            def eligible(
+                record: PatientRecord,
+                wanted: frozenset[str] = wanted,
+                without: frozenset[str] = without,
+            ) -> bool:
+                return bool(respiratory(record, wanted)) and not respiratory(record, without)
+
+            for record in self.pick(f"summary-{template}", PER_CONDITION, eligible):
+                claims = []
+                for condition in respiratory(record, wanted):
+                    code, display = truth.first_coding(condition["code"])
+                    onset = truth.day(condition["onsetDateTime"])
+                    claims.append(_claim(display, [ref_of(condition)], code=code, when=onset))
+                self.add(
+                    "summary", template, record,
+                    "Summarise the respiratory history recorded for "
+                    f"{self.who(record)} in a few sentences.",
+                    Query(kind="history"),
+                    claims,
+                )  # fmt: skip
+
     def _reading_claims(self, found: list[dict[str, Any]], ref: str) -> list[Claim]:
         return [
             _claim(r["value"], [ref], code=r["code"], unit=r["unit"], when=r["date"]) for r in found
@@ -443,6 +483,15 @@ class _Builder:
                 )  # fmt: skip
 
 
+def generate_summaries(cohort: Cohort, lists: dict[str, Any] | None = None) -> list[Case]:
+    """Free-text cases: a few asthma patients and a few COPD patients (ADR 0013)."""
+    builder = _Builder(cohort, codelists() if lists is None else lists)
+    builder.summaries()
+    for case in builder.cases:
+        _check_under_cap(cohort, case)
+    return builder.cases
+
+
 def generate(cohort: Cohort, lists: dict[str, Any] | None = None) -> list[Case]:
     builder = _Builder(cohort, codelists() if lists is None else lists)
     builder.facts()
@@ -471,6 +520,9 @@ def _check_under_cap(cohort: Cohort, case: Case) -> None:
         size = len(record.conditions)
     elif query.kind == "medications":
         size = len(record.medications)
+    elif query.kind == "history":
+        readings = len(truth.observations(record, _bare(FEV1_FVC)))
+        size = max(len(record.conditions), len(record.medications), readings)
     else:
         size = 1
     if size > MOST_RESULTS:

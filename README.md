@@ -1,8 +1,10 @@
 # FHIR over MCP
 
+[![CI and deploy](https://github.com/djwirz/fhir-over-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/djwirz/fhir-over-mcp/actions/workflows/ci.yml?query=branch%3Amain)
+
 An MCP server that gives an AI agent a read-only, patient-scoped view of a FHIR record, where every result carries the reference it came from. An eval suite scores agents using it against ground truth computed from the data, and counts every claim the agent can't back up.
 
-**Status:** slices 1 to 5 of 7 are done: the MCP server runs over stdio with patient-context mode, the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next is deploying and observability. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
+**Status:** slices 1 to 5 of 7 are done, and half of slice 6: the server runs over stdio with patient-context mode, is deployed over HTTP from `main` behind a token ([docs/deploy.md](docs/deploy.md)), the eval is checked by scripted agents and a hand-checked sample ([evals/hand-check.md](evals/hand-check.md)), and the model runs are in [Results](#results). Next are alerts, the runbook and the trace screenshot. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/). Synthetic patients only (Synthea and public sandboxes); no real health data.
 
 ## Results
 

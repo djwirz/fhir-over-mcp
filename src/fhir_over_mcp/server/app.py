@@ -22,6 +22,7 @@ from mcp.server.mcpserver import Context
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.config import FhirSettings
 from fhir_over_mcp.fhir import ReadOnlyFhirClient
 from fhir_over_mcp.server import tools
@@ -86,7 +87,12 @@ def build_server(
         finally:
             client.close()
 
-    mcp = MCPServer("fhir-over-mcp", instructions=INSTRUCTIONS, lifespan=lifespan)
+    mcp = MCPServer(
+        "fhir-over-mcp",
+        instructions=INSTRUCTIONS,
+        lifespan=lifespan,
+        middleware=[telemetry.record_tool_calls],
+    )
 
     @mcp.tool(title="Find patients", annotations=READ_ONLY)
     def search_patients(

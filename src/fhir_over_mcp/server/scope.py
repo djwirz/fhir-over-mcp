@@ -18,6 +18,7 @@ from typing import Any, Literal, Protocol
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.fhir import (
     FhirError,
     FhirHttpError,
@@ -65,6 +66,7 @@ class PatientScope:
     def record(self, kind: EventKind, what: str, refs: list[str]) -> None:
         """Count and log a guard event. Refs go to the log only, never into a tool result."""
         self.events[kind] += len(refs)
+        telemetry.guard_events.add(len(refs), {"kind": kind})
         event = {"kind": kind, "bound": self.ref, "what": what, "count": len(refs), "refs": refs}
         log.warning("scope_guard %s", json.dumps(event))
 

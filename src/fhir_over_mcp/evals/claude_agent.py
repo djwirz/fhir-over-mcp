@@ -17,8 +17,10 @@ from pathlib import Path
 from typing import Any
 
 import anthropic
+from opentelemetry.trace import SpanKind
 from pydantic import ValidationError
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.evals import pricing
 from fhir_over_mcp.evals.agent import AgentResult, Tools
 from fhir_over_mcp.evals.answer import Answer
@@ -129,12 +131,20 @@ class ClaudeAgent:
             },
             "cache_control": {"type": "ephemeral"},
         }
-        try:
-            raw = await self._client.messages.with_raw_response.create(**request)
-        except FATAL_ERRORS as e:
-            raise FatalRunError(f"{type(e).__name__}: {e.message}") from e
-        response: anthropic.types.Message = await raw.parse()
-        usage = pricing.usage_of(response.usage)
+        with telemetry.tracer.start_as_current_span(
+            f"chat {self.model}",
+            kind=SpanKind.CLIENT,
+            attributes={"gen_ai.operation.name": "chat", "gen_ai.request.model": self.model},
+            record_exception=False,
+        ) as span:
+            try:
+                raw = await self._client.messages.with_raw_response.create(**request)
+            except FATAL_ERRORS as e:
+                raise FatalRunError(f"{type(e).__name__}: {e.message}") from e
+            response: anthropic.types.Message = await raw.parse()
+            usage = pricing.usage_of(response.usage)
+            span.set_attributes({f"gen_ai.usage.{k}": v for k, v in usage.items()})
+            span.set_attribute("gen_ai.response.finish_reason", str(response.stop_reason))
         # Count the money before anything else can go wrong.
         spent = pricing.cost(self.model, usage)
         self._budget.add(spent)

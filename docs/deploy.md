@@ -32,3 +32,16 @@ To change the token, delete `~/.fhir-over-mcp-token`, run the bootstrap again an
 
 ## Removing it
 Delete the `fhir-over-mcp` stack, empty the bucket, delete `fhir-over-mcp-bootstrap` and (in `us-east-1`) `fhir-over-mcp-budget`, and delete the repository's variables and the `MCP_TOKEN` secret.
+
+## Telemetry
+Once, on the Grafana stack: on its OpenTelemetry tile, make a token for this project only. Then:
+
+```bash
+scripts/grafana-setup.sh
+```
+
+It checks the three values with Grafana, saves them to `~/.fhir-over-mcp-otlp.env` and to GitHub, and prints nothing secret. The next deploy sends telemetry. For a local run that reports too:
+
+```bash
+uv run --env-file ~/.fhir-over-mcp-otlp.env fhir-over-mcp eval oracle
+```

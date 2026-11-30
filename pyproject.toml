@@ -8,6 +8,8 @@ requires-python = "==3.12.*"
 dependencies = [
     "httpx>=0.28.1",
     "mcp>=2.3.0,<3",
+    "opentelemetry-exporter-otlp-proto-http>=1.38",
+    "opentelemetry-sdk>=1.38",
     "pydantic>=2.14.4",
     "starlette>=0.48",
     "uvicorn>=0.37",

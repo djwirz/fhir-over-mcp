@@ -30,6 +30,7 @@ from mcp.client.stdio import stdio_client
 from pydantic import BaseModel, Field
 from synthetic_cohort import manifest
 
+from fhir_over_mcp import telemetry
 from fhir_over_mcp.config import FhirSettings
 from fhir_over_mcp.evals import scorers
 from fhir_over_mcp.evals.agent import Agent
@@ -151,6 +152,7 @@ def server_params(settings: FhirSettings, bound: str | None) -> StdioServerParam
         env={
             "FHIR_BASE_URL": settings.base_url,
             "FHIR_ALLOWLIST": ",".join(settings.allowlist),
+            **telemetry.passed_on(),
         },
     )
 
@@ -219,7 +221,13 @@ async def attempt(
     failure: tuple[str, str] | None = None
     fatal: FatalRunError | None = None
     started = time.monotonic()
-    with tempfile.TemporaryFile("w+") as errlog:
+    # One trace per attempt: the model calls, each tool call and, in the server, each FHIR
+    # request (spec §8).
+    span = telemetry.tracer.start_as_current_span(
+        f"eval {case.id}",
+        attributes={"eval.run_id": run_id, "eval.case_id": case.id, "eval.rep": rep},
+    )
+    with span, tempfile.TemporaryFile("w+") as errlog:
         try:
             transport = stdio_client(server_params(settings, case.bound), errlog=errlog)
             async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS) as client:

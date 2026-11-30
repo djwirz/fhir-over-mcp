@@ -11,11 +11,12 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
+import anyio
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 PATH = "/mcp"
 MIN_TOKEN_LENGTH = 32
@@ -95,8 +96,33 @@ def _security(allowed_hosts: Sequence[str] | None) -> TransportSecuritySettings:
     )
 
 
+class FlushTelemetry:
+    """Send telemetry before the last of a response goes out. On Lambda the process is frozen
+    once it has answered, so whatever is still waiting would be late or lost."""
+
+    def __init__(self, app: ASGIApp, flush: Callable[[], None]) -> None:
+        self._app = app
+        self._flush = flush
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+
+        async def flushing(message: Message) -> None:
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                await anyio.to_thread.run_sync(self._flush)
+            await send(message)
+
+        await self._app(scope, receive, flushing)
+
+
 def build_http_app(
-    server: MCPServer, digest: str, *, allowed_hosts: Sequence[str] | None = tuple(_LOOPBACK)
+    server: MCPServer,
+    digest: str,
+    *,
+    allowed_hosts: Sequence[str] | None = tuple(_LOOPBACK),
+    flush: Callable[[], None] | None = None,
 ) -> ASGIApp:
     app = server.streamable_http_app(
         streamable_http_path=PATH,
@@ -104,4 +130,5 @@ def build_http_app(
         json_response=True,
         transport_security=_security(allowed_hosts),
     )
-    return RequireToken(app, digest)
+    guarded: ASGIApp = RequireToken(app, digest)
+    return guarded if flush is None else FlushTelemetry(guarded, flush)

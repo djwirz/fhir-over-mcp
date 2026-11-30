@@ -19,6 +19,7 @@ import getpass
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -151,7 +152,12 @@ def stack_url(given: str) -> str | None:
 
 
 def _git_email() -> str:
-    found = subprocess.run(["git", "config", "user.email"], capture_output=True, text=True)
+    git = shutil.which("git")
+    if not git:
+        return ""
+    found = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+        [git, "config", "user.email"], capture_output=True, text=True
+    )
     return found.stdout.strip()
 
 

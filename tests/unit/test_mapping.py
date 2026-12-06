@@ -129,7 +129,7 @@ def test_absent_fields_stay_absent() -> None:
     assert item.components == []
 
 
-LATE_SYNC = Path(__file__).parent.parent / "fixtures" / "late_sync" / "observations.json"
+LATE_SYNC = Path(__file__).parents[2] / "evals" / "late-sync" / "observations.json"
 
 
 def late_sync_observations() -> list[dict[str, Any]]:

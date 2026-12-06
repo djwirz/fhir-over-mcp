@@ -56,6 +56,9 @@ jobs:
       - run: uv run fhir-over-mcp eval null
       - run: uv run fhir-over-mcp eval oracle --set summaries
       - run: uv run fhir-over-mcp eval null --set summaries
+      - run: uv run fhir-over-mcp cohort load --late-sync
+      - run: uv run fhir-over-mcp eval oracle --set late-sync
+      - run: uv run fhir-over-mcp eval null --set late-sync
 
   gitleaks:
     name: Secret scan

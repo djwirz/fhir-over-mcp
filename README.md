@@ -166,4 +166,6 @@ This spends money. Put `ANTHROPIC_API_KEY=...` in `.env` (git-ignored; see `.env
 uv run --env-file .env fhir-over-mcp eval run --model claude-haiku-5-5 --subset smoke --max-cost 0.2
 ```
 
+The late-sync adherence cases are a separate set (`--set late-sync`; load its fixture first with `fhir-over-mcp cohort load --late-sync`, [ADR 0017](docs/adr/0017-late-sync-case-set.md)). It has no published results yet.
+
 `--max-cost` is required, in dollars. The smoke subset is a few cases; drop `--subset` and add `--reps 3` for a full run. Paid runs are started by hand, never in CI.

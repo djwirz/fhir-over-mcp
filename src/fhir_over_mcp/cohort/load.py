@@ -87,3 +87,45 @@ def load_cohort(
             if response.status_code >= 300:
                 raise LoadError(f"{path.name}: {response.status_code} {response.text[:500]}")
     return len(files)
+
+
+def late_sync_transaction(bundle: dict[str, Any]) -> dict[str, Any]:
+    """A collection bundle of resources with ids, as a transaction of `PUT Type/<id>` (ADR 0017).
+
+    The Patient goes first, then the rest, so the server never sees a subject it doesn't hold.
+    """
+    entries = [e for e in bundle.get("entry", []) if "resource" in e]
+    entries.sort(key=lambda e: e["resource"]["resourceType"] != "Patient")
+    return {
+        "resourceType": "Bundle",
+        "type": "transaction",
+        "entry": [
+            {
+                "resource": e["resource"],
+                "request": {
+                    "method": "PUT",
+                    "url": f"{e['resource']['resourceType']}/{e['resource']['id']}",
+                },
+            }
+            for e in entries
+        ],
+    }
+
+
+def load_late_sync(
+    base_url: str,
+    path: Path,
+    *,
+    timeout_seconds: float = 300.0,
+    transport: httpx.BaseTransport | None = None,
+) -> int:
+    """Put the late-sync eval fixture on a local server. Returns the number of resources."""
+    base = require_local(base_url)
+    transaction = late_sync_transaction(json.loads(path.read_text()))
+    with httpx.Client(timeout=timeout_seconds, transport=transport) as http:
+        response = http.post(
+            base, json=transaction, headers={"Content-Type": "application/fhir+json"}
+        )
+    if response.status_code >= 300:
+        raise LoadError(f"{path.name}: {response.status_code} {response.text[:500]}")
+    return len(transaction["entry"])

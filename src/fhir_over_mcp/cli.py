@@ -94,18 +94,27 @@ def _cohort_load(args: argparse.Namespace) -> int:
     from fhir_over_mcp.cohort.load import load_cohort
 
     base = args.fhir_base or load_fhir_settings().base_url
+    if args.late_sync:
+        from fhir_over_mcp.cohort.load import load_late_sync
+        from fhir_over_mcp.evals import late_sync
+
+        count = load_late_sync(base, late_sync.FIXTURE)
+        print(f"loaded {count} late-sync resources into {base}")
+        return 0
     count = load_cohort(base, bundle_dir())
     print(f"loaded {count} bundles into {base}")
     return 0
 
 
 def _eval_cases(args: argparse.Namespace) -> int:
-    from fhir_over_mcp.evals import cases, records
+    from fhir_over_mcp.evals import cases, late_sync, records
 
     cohort = records.pinned_cohort()
+    late_sync.check_fixture()
     made = {
         cases.CASES_FILE: cases.render(cases.generate(cohort)),
         cases.SUMMARIES_FILE: cases.render(cases.generate_summaries(cohort)),
+        cases.LATE_SYNC_FILE: cases.render(late_sync.generate()),
     }
     if not args.check:
         for path, text in made.items():
@@ -128,7 +137,7 @@ def _eval_scripted(args: argparse.Namespace) -> int:
 
     import anyio
 
-    from fhir_over_mcp.evals import agent, cases, records, report, run
+    from fhir_over_mcp.evals import agent, cases, report, run
     from fhir_over_mcp.fhir.client import is_allowed
 
     settings = load_fhir_settings()
@@ -146,12 +155,12 @@ def _eval_scripted(args: argparse.Namespace) -> int:
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
         # The main set is what shows the cohort is loaded, whichever set is run.
-        await run.preflight(settings, cases.load_cases())
+        await run.preflight_for(args.case_set, settings)
         return await run.run(
             chosen,
             case_set,
             settings,
-            records.pinned_cohort(),
+            cases.cohort_for(args.case_set),
             out_dir=out_dir,
             run_id=run_id,
             cases_version=cases.version(path),
@@ -195,7 +204,7 @@ def _eval_run(args: argparse.Namespace) -> int:
 
     import anyio
 
-    from fhir_over_mcp.evals import cases, records, report, run
+    from fhir_over_mcp.evals import cases, report, run
     from fhir_over_mcp.evals.budget import Budget
     from fhir_over_mcp.evals.claude_agent import ClaudeAgent, FatalRunError, api_client
     from fhir_over_mcp.fhir.client import is_allowed
@@ -234,13 +243,13 @@ def _eval_run(args: argparse.Namespace) -> int:
         print(f"{done}/{total} {spent} {row.case_id}: {what}", flush=True)
 
     async def go() -> tuple[list[run.Row], list[run.ErrorRow]]:
-        await run.preflight(settings, cases.load_cases())
+        await run.preflight_for(args.case_set, settings)
         async with api_client() as client:
             return await run.run(
                 ClaudeAgent(client, args.model, budget, effort=args.effort),
                 case_set,
                 settings,
-                records.pinned_cohort(),
+                cases.cohort_for(args.case_set),
                 out_dir=out_dir,
                 run_id=run_id,
                 cases_version=cases.version(path),
@@ -417,9 +426,10 @@ def _add_case_set(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--set",
         dest="case_set",
-        choices=["main", "summaries"],
+        choices=["main", "summaries", "late-sync"],
         default="main",
-        help="the main cases, or the free-text summaries the judge is for",
+        help="the main cases, the free-text summaries the judge is for, or the late-sync "
+        "adherence cases (ADR 0017)",
     )
 
 
@@ -453,6 +463,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     load = cohort.add_parser("load", help="load the bundles into a local FHIR server")
     load.add_argument("--fhir-base", help="defaults to the configured base URL")
+    load.add_argument(
+        "--late-sync",
+        action="store_true",
+        help="load the late-sync eval fixture instead (for `--set late-sync`)",
+    )
     load.set_defaults(func=_cohort_load)
     evals = commands.add_parser("eval", help="the eval (spec §5)").add_subparsers(
         dest="action", required=True

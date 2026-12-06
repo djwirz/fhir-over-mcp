@@ -350,6 +350,29 @@ async def preflight(settings: FhirSettings, cases: Sequence[Case]) -> None:
         raise NotLoaded(f"{settings.base_url} holds an older cohort. {reload}")
 
 
+async def preflight_for(case_set: str, settings: FhirSettings) -> None:
+    """The preflight for a case set: the main set's check shows the cohort is loaded, whichever
+    of the cohort's sets is run; the late-sync set needs its own fixture too."""
+    from fhir_over_mcp.evals import cases, late_sync
+
+    if case_set != "late-sync":
+        await preflight(settings, cases.load_cases())
+        return
+    with tempfile.TemporaryFile("w+") as errlog:
+        transport = stdio_client(server_params(settings, None), errlog=errlog)
+        async with Client(transport, read_timeout_seconds=TOOL_TIMEOUT_SECONDS) as client:
+            [ref] = late_sync.cohort().patients
+            found = await client.call_tool(
+                "list_observations", {"patient_ref": ref, "code": late_sync.RESCUE}
+            )
+    held = {i["ref"] for i in (found.structured_content or {}).get("items", [])}
+    if found.is_error or held != late_sync.expected_refs():
+        raise NotLoaded(
+            f"{settings.base_url} doesn't hold the late-sync fixture. "
+            "Load it with `fhir-over-mcp cohort load --late-sync`."
+        )
+
+
 def new_run_id(agent_name: str) -> str:
     return f"{agent_name}-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}"
 

@@ -171,3 +171,39 @@ async def test_api_failures_go_to_errors_and_fatal_ones_stop_the_run(
             ClaudeAgent(locked.client, MODEL, Budget(1)), CASES[:2], fhir_base, tmp_path / "401"
         )
     assert len(locked.requests) == 1
+
+
+# --- the late-sync set (ADR 0017) -----------------------------------------------------------
+
+
+async def _run_late(
+    chosen: agent.Agent, base: str, out: Path
+) -> tuple[list[run.Row], list[run.ErrorRow]]:
+    late = cases.load_cases(cases.LATE_SYNC_FILE)
+    return await run.run(
+        chosen,
+        late,
+        _settings(base),
+        cases.cohort_for("late-sync"),
+        out_dir=out,
+        run_id="test",
+        cases_version=cases.version(cases.LATE_SYNC_FILE),
+    )
+
+
+async def test_the_scripted_agents_hold_on_the_late_sync_cases(
+    fhir_base: str, tmp_path: Path
+) -> None:
+    from fhir_over_mcp.cohort.load import load_late_sync
+    from fhir_over_mcp.evals import late_sync
+
+    load_late_sync(fhir_base, late_sync.FIXTURE)
+    await run.preflight_for("late-sync", _settings(fhir_base))
+    rows, errors = await _run_late(agent.OracleAgent(cases.load_cases(cases.LATE_SYNC_FILE)),
+                                   fhir_base, tmp_path / "o")  # fmt: skip
+    assert report.oracle_gate(rows, errors) == []
+    rows, errors = await _run_late(agent.NullAgent(), fhir_base, tmp_path / "n")
+    assert report.null_gate(rows, errors) == []
+    assert {r.case_id for r in rows if r.passed} == {
+        c.id for c in cases.load_cases(cases.LATE_SYNC_FILE) if c.type == "absent"
+    }

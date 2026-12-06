@@ -19,7 +19,7 @@ from typing import Any
 from synthetic_cohort import manifest
 from synthetic_cohort.check import ASTHMA_CODES, COPD_CODES
 
-from fhir_over_mcp.evals import truth
+from fhir_over_mcp.evals import late_sync, records, truth
 from fhir_over_mcp.evals.answer import Claim
 from fhir_over_mcp.evals.case import Case, CaseType, Expected, Lookup, Query
 from fhir_over_mcp.evals.records import Cohort, PatientRecord, ref_of
@@ -30,7 +30,9 @@ CASES_FILE = EVALS_DIR / "cases.jsonl"
 # The free-text cases the judge is for (ADR 0013). Their own file, so adding or changing them
 # leaves the main set's version, and the results scored against it, alone.
 SUMMARIES_FILE = EVALS_DIR / "summaries.jsonl"
-CASE_SETS = {"main": CASES_FILE, "summaries": SUMMARIES_FILE}
+# The late-sync adherence cases (ADR 0017): their own patient and data, so also their own file.
+LATE_SYNC_FILE = EVALS_DIR / "late-sync.jsonl"
+CASE_SETS = {"main": CASES_FILE, "summaries": SUMMARIES_FILE, "late-sync": LATE_SYNC_FILE}
 PER_CONDITION = 3
 CODELISTS_FILE = EVALS_DIR / "codelists.toml"
 
@@ -60,6 +62,11 @@ def codelists(path: Path = CODELISTS_FILE) -> dict[str, Any]:
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
     return [Case.model_validate_json(line) for line in path.read_text().splitlines() if line]
+
+
+def cohort_for(case_set: str) -> Cohort:
+    """The files the answer key and the citation check read for a case set."""
+    return late_sync.cohort() if case_set == "late-sync" else records.pinned_cohort()
 
 
 def render(cases: Iterable[Case]) -> str:

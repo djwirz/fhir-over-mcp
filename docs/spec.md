@@ -127,6 +127,8 @@ The agent's final answer is structured: a status (`answered`, `not_in_record`, o
 2. **Deterministic check by type** against the expected answer.
 3. **Judge (free text only).** Where a case wants prose (a short summary of respiratory history), a judge checks each sentence is supported by the retrieved resources. The judge is a different call with its own prompt, calibrated against hand labels on a sample before its numbers are trusted, and its cost is recorded separately. The model, what it's shown, the sample and the bar it has to meet are in [ADR 0013](adr/0013-the-judge.md). The summary cases are their own file (`evals/summaries.jsonl`); it checks faithfulness, not what a summary leaves out. In v1 it isn't calibrated, so none of its figures are published; calibrating it is optional later work.
 
+The late-sync cases ([ADR 0017](adr/0017-late-sync-case-set.md); `evals/late-sync.jsonl`, `--set late-sync`) are a third set on a separate synthetic fixture: whether an unknown day is read as zero, whether an at-least day is read as exact. They use the fact, window and absent types and the same scorers.
+
 Refusals by the model, truncated answers and infra failures (timeouts, FHIR down, API errors after retries) are their own outcomes, never folded into "wrong".
 
 ### Runs

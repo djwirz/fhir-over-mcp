@@ -89,9 +89,17 @@ class MedicationItem(BaseModel):
     )
 
 
+class Period(BaseModel):
+    """A FHIR Period, as recorded: the strings keep their offsets and any partial precision."""
+
+    start: str | None = None
+    end: str | None = None
+
+
 class Component(BaseModel):
     code: Concept
     value_quantity: Quantity | None = None
+    value_integer: int | None = None
     value_concept: Concept | None = None
     value_string: str | None = None
 
@@ -102,6 +110,23 @@ class ObservationItem(BaseModel):
     category: list[Concept] = Field(default_factory=list)
     status: str | None = None
     effective: str | None = Field(default=None, description="effectiveDateTime as recorded.")
+    effective_period: Period | None = Field(
+        default=None,
+        description="effectivePeriod as recorded: the span the observation covers, "
+        "e.g. one local day.",
+    )
+    issued: str | None = Field(default=None, description="issued as recorded.")
+    device_ref: str | None = Field(
+        default=None, description="The Device reference the observation names, as recorded."
+    )
+    data_absent_reason: Concept | None = Field(
+        default=None,
+        description="dataAbsentReason as recorded: why there is no value (e.g. temp-unknown). "
+        "No value with a reason is unknown, not zero.",
+    )
+    notes: list[str] | None = Field(
+        default=None, description="The text of each note, as recorded; null when it has none."
+    )
     value_quantity: Quantity | None = None
     value_concept: Concept | None = None
     value_string: str | None = None

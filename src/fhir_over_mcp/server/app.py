@@ -191,10 +191,12 @@ def build_server(
             ),
         ] = None,
         date_from: Annotated[
-            date | None, Field(description="Effective on or after this date.")
+            date | None,
+            Field(description="Effective on or after this date (a period counts if it overlaps)."),
         ] = None,
         date_to: Annotated[
-            date | None, Field(description="Effective on or before this date.")
+            date | None,
+            Field(description="Effective on or before this date (a period counts if it overlaps)."),
         ] = None,
         latest_only: Annotated[
             bool,
@@ -205,12 +207,16 @@ def build_server(
     ) -> ObservationList:
         """List one patient's observations (vital signs, lab results, lung function, surveys).
 
-        Each item has its ref, code, category, status, effective date, and value exactly as
-        recorded: a quantity with its unit, a coded value, text, or components (such as the two
-        parts of a blood pressure). Values aren't converted, averaged or compared. Results may be
-        cut off at a page limit; `truncated` says so, and filtering by code or date narrows them.
-        An empty list means the record has none matching; an error means the data couldn't be
-        retrieved.
+        Each item has its ref, code, category, status, effective date (or effective_period, for an
+        observation that covers a span such as one day), and value exactly as recorded: a quantity
+        with its unit and comparator (">=" means "at least", not exact), a coded value, text, or
+        components (such as the two parts of a blood pressure). It also carries issued, device_ref,
+        notes and data_absent_reason when recorded. An item with no value but a
+        data_absent_reason is unknown for that period, not zero. A status such as preliminary or
+        registered is the record's own and not interpreted. Values aren't converted, averaged or
+        compared. Results may be cut off at a page limit; `truncated` says so, and filtering by
+        code or date narrows them. An empty list means the record has none matching; an error
+        means the data couldn't be retrieved.
         """
         return tools.list_observations(
             _client(ctx), patient_ref, code, category, date_from, date_to, latest_only

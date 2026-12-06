@@ -7,8 +7,10 @@ back from HAPI to check it really is that resource.
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -298,3 +300,35 @@ async def test_method_audit_through_every_tool(fhir_base: str) -> None:
         await c.call_tool("list_observations", {"patient_ref": ref, "date_from": "2024-01-01"})
     assert len(methods) >= 7
     assert set(methods) == {"GET"}
+
+
+LATE_SYNC = Path(__file__).parent.parent / "fixtures" / "late_sync" / "observations.json"
+LATE_SYNC_RESCUE = "http://example.org/late-sync/CodeSystem/inhaler-use|rescue-puffs"
+
+
+async def test_late_sync_days_by_system_code_and_window(fhir_base: str) -> None:
+    """The fixture goes into the local HAPI with PUT (test data), then the tool reads it back."""
+    entries = json.loads(LATE_SYNC.read_text())["entry"]
+    for e in sorted(entries, key=lambda e: e["resource"]["resourceType"] != "Patient"):
+        r = e["resource"]
+        httpx.put(
+            f"{fhir_base}/{r['resourceType']}/{r['id']}", json=r, timeout=30
+        ).raise_for_status()
+    ref = "Patient/ls-demo-0001"
+    async with Client(
+        build_server(FhirSettings(base_url=fhir_base, allowlist=[fhir_base]))
+    ) as client:
+        got = await _call(
+            client,
+            "list_observations",
+            {"patient_ref": ref, "code": LATE_SYNC_RESCUE, "date_from": "2026-08-04",
+             "date_to": "2026-08-06"},
+        )  # fmt: skip
+    days = [i["effective_period"]["start"][:10] for i in got["items"]]
+    assert sorted(days) == ["2026-08-04", "2026-08-05", "2026-08-06"]
+    assert not got["truncated"]
+    by_day = {i["effective_period"]["start"][:10]: i for i in got["items"]}
+    assert by_day["2026-08-05"]["value_quantity"]["comparator"] == ">="
+    assert by_day["2026-08-06"]["value_quantity"] is None
+    assert by_day["2026-08-06"]["data_absent_reason"]["codings"][0]["code"] == "temp-unknown"
+    assert by_day["2026-08-04"]["device_ref"] == "Device/sen-rescue-demo"

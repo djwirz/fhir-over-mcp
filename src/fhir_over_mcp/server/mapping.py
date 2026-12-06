@@ -14,6 +14,7 @@ from fhir_over_mcp.server.models import (
     MedicationItem,
     ObservationItem,
     PatientItem,
+    Period,
     Quantity,
 )
 
@@ -116,9 +117,22 @@ def _component(raw: Resource) -> Component:
     return Component(
         code=_concept_required(raw.get("code")),
         value_quantity=quantity(raw.get("valueQuantity")),
+        value_integer=raw.get("valueInteger"),
         value_concept=concept(raw.get("valueCodeableConcept")),
         value_string=raw.get("valueString"),
     )
+
+
+def period(raw: Resource | None) -> Period | None:
+    if raw is None:
+        return None
+    return Period(start=raw.get("start"), end=raw.get("end"))
+
+
+def _notes(raw: list[Resource] | None) -> list[str] | None:
+    if not raw:
+        return None
+    return [n["text"] for n in raw if "text" in n]
 
 
 def observation_item(r: Resource) -> ObservationItem:
@@ -128,6 +142,11 @@ def observation_item(r: Resource) -> ObservationItem:
         category=[c for c in (concept(x) for x in r.get("category", [])) if c is not None],
         status=r.get("status"),
         effective=r.get("effectiveDateTime"),
+        effective_period=period(r.get("effectivePeriod")),
+        issued=r.get("issued"),
+        device_ref=r.get("device", {}).get("reference"),
+        data_absent_reason=concept(r.get("dataAbsentReason")),
+        notes=_notes(r.get("note")),
         value_quantity=quantity(r.get("valueQuantity")),
         value_concept=concept(r.get("valueCodeableConcept")),
         value_string=r.get("valueString"),

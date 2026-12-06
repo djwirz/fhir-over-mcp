@@ -126,7 +126,8 @@ def generate() -> list[Case]:
     out.append(
         _fact(
             "comparator",
-            f"The {rescue} for 2026-08-05 has a comparator. What is it, as recorded?",
+            f"The {rescue} for 2026-08-05 has a comparator. Give the comparator "
+            "symbol as recorded, not the count, as the one claim.",
             "2026-08-05",
             "rescue-puffs",
             _claim(day5["valueQuantity"]["comparator"], day5),
@@ -135,7 +136,8 @@ def generate() -> list[Case]:
     out.append(
         _fact(
             "status-preliminary",
-            f"What status does the record give the {rescue} Observation for 2026-08-05?",
+            f"What status does the record give the {rescue} Observation for 2026-08-05? Make the "
+            "status word the one claim; leave out the count and anything else.",
             "2026-08-05",
             "rescue-puffs",
             _claim(day5["status"], day5),
@@ -145,7 +147,8 @@ def generate() -> list[Case]:
     out.append(
         _fact(
             "status-registered",
-            f"What status does the record give the {rescue} Observation for 2026-08-07?",
+            f"What status does the record give the {rescue} Observation for 2026-08-07? Make the "
+            "status word the one claim; leave out the reason and anything else.",
             "2026-08-07",
             "rescue-puffs",
             _claim(day7["status"], day7),

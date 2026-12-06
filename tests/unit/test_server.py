@@ -236,6 +236,43 @@ async def test_date_range_is_sent_as_two_date_params() -> None:
     assert fake.requests[0].url.params.get_list("date") == ["ge2024-01-01", "le2024-12-31"]
 
 
+async def test_late_sync_window_by_system_and_code_fits_the_paging() -> None:
+    """A 91-day window for one role is 91 observations: two pages of 50, under the page cap."""
+    code = "http://example.org/late-sync/CodeSystem/inhaler-use|rescue-puffs"
+
+    def day(n: int) -> dict[str, Any]:
+        d = f"2026-{8 + (n + 2) // 31:02d}-{(n + 2) % 31 + 1:02d}"
+        return {
+            "resourceType": "Observation", "id": f"adh-rescue-p1-{n}", "status": "final",
+            "code": {"coding": [{"system": code.split("|")[0], "code": "rescue-puffs"}]},
+            "subject": {"reference": "Patient/p1"},
+            "effectivePeriod": {"start": f"{d}T00:00:00-04:00", "end": f"{d}T23:59:59-04:00"},
+            "valueQuantity": {"value": 1, "unit": "puffs"},
+        }  # fmt: skip
+
+    def pages(request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params.get("page", "0")) * 50
+        chunk = [day(n) for n in range(start, min(start + 50, 91))]
+        more = f"{BASE}/Observation?page={start // 50 + 1}" if start + 50 < 91 else None
+        return httpx.Response(200, json=bundle(chunk, more))
+
+    fake = Fake(pages)
+    async for c in connect(fake):
+        r = await c.call_tool(
+            "list_observations",
+            {"patient_ref": "Patient/p1", "code": code, "date_from": "2026-08-03",
+             "date_to": "2026-11-01"},
+        )  # fmt: skip
+    assert r.structured_content is not None
+    assert r.structured_content["matched"] == 91
+    assert r.structured_content["truncated"] is False
+    first = fake.requests[0].url.params
+    assert first["code"] == code
+    assert first.get_list("date") == ["ge2026-08-03", "le2026-11-01"]
+    assert first["_count"] == "50"
+    assert r.structured_content["items"][0]["effective_period"]["start"].endswith("-04:00")
+
+
 # --- validation: rejected before any request ----------------------------------------------------
 
 

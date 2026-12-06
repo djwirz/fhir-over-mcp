@@ -116,9 +116,22 @@ def _observation(resource: Resource) -> list[_Facet]:
         facet.concept(part.get("code"))
         facet.quantity(part.get("valueQuantity"))
         facet.words(part.get("valueCodeableConcept"))
+        if "valueInteger" in part:
+            facet.values.append(part["valueInteger"])
         if "valueString" in part:
             facet.values.append(part["valueString"])
         facet.when(resource.get("effectiveDateTime"))
+        # late-sync days (ADR 0017): the period's days, why there is no value, and the record's
+        # own words for how sure it is.
+        period = resource.get("effectivePeriod", {})
+        facet.when(period.get("start"), period.get("end"))
+        facet.concept(part.get("dataAbsentReason"))
+        if "comparator" in (part.get("valueQuantity") or {}):
+            facet.values.append(part["valueQuantity"]["comparator"])
+        if "status" in resource:
+            facet.values.append(resource["status"])
+        if device := resource.get("device", {}).get("reference"):
+            facet.values.append(device)
         return facet
 
     top = facet_of(resource)

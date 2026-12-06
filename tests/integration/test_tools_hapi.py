@@ -302,7 +302,7 @@ async def test_method_audit_through_every_tool(fhir_base: str) -> None:
     assert set(methods) == {"GET"}
 
 
-LATE_SYNC = Path(__file__).parent.parent / "fixtures" / "late_sync" / "observations.json"
+LATE_SYNC = Path(__file__).parents[2] / "evals" / "late-sync" / "observations.json"
 LATE_SYNC_RESCUE = "http://example.org/late-sync/CodeSystem/inhaler-use|rescue-puffs"
 
 

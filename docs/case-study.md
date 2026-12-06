@@ -29,11 +29,14 @@ Built with Claude Code, in thin slices, each planned first and merged as a pull 
 - **The prompt left a field ambiguous,** and both models failed the same question on it. It was left as it was, since tuning was kept out of scope.
 - **A step was planned without saying it could be cut.** The judge and its calibration tooling were built before it was clear the hand-labelling wasn't worth doing.
 - **The first deploy failed:** the permissions were written without asking GitHub what identity it actually presents.
+- **The first late-sync questions were ambiguous.** Three of the ten failed for reasons of wording or an unstated rule, not because the agent misread the record. A paid run showed it. The questions and one line of the agent's prompt were fixed, and the rerun passed nearly all.
 - **A library sent more telemetry than intended,** including account ids, until the first real trace was read.
 - **Setting up tokens was clumsy.** The scripts asked for things that were already known, after a token that can only be copied once, and reported a refused token as a wrong name.
 
 ## What isn't proven
 - The judge isn't calibrated.
+- The late-sync cases are one synthetic patient and haven't been checked by hand.
+- One main-set question, for a patient with no inhaled corticosteroid, fails every time because the agent says `answered` with nothing listed where the key says `not_in_record`. The agent's answer is arguably right. It was left as it was, since tuning is out of scope.
 - The budget alarm exists but has never fired.
 - No alert has fired from the deployed server; its short-lived copies may count differently from the drills.
 - The deployed server reads a public sandbox, and the eval's results say nothing about it.

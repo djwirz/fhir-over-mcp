@@ -166,6 +166,6 @@ This spends money. Put `ANTHROPIC_API_KEY=...` in `.env` (git-ignored; see `.env
 uv run --env-file .env fhir-over-mcp eval run --model claude-haiku-5-5 --subset smoke --max-cost 0.2
 ```
 
-The late-sync adherence cases are a separate set (`--set late-sync`; load its fixture first with `fhir-over-mcp cohort load --late-sync`, [ADR 0017](docs/adr/0017-late-sync-case-set.md)). It has no published results yet.
+The late-sync adherence cases are a separate set (`--set late-sync`; load its fixture first with `fhir-over-mcp cohort load --late-sync`, [ADR 0017](docs/adr/0017-late-sync-case-set.md)). One Haiku run of three repetitions passed 29 of its 30 attempts after the wording and prompt fixes in PR 21. That is one synthetic patient and ten questions, and nobody has checked the cases by hand, so it shows that an agent reads these fields, not how it does on late-sync data in general.
 
 `--max-cost` is required, in dollars. The smoke subset is a few cases; drop `--subset` and add `--reps 3` for a full run. Paid runs are started by hand, never in CI.

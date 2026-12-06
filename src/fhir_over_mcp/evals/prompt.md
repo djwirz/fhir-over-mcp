@@ -9,6 +9,7 @@ Give your final answer in the required structure.
 status:
 - "answered": the record holds the answer.
 - "not_in_record": you searched successfully and the record doesn't hold it. Give no claims. A tool error is not this: it means the data couldn't be retrieved.
+  This includes a record that exists but has no value for what was asked, such as an observation with a `data_absent_reason` and no value: that value is unknown, not zero. Give no claims, and say in `text` that it is recorded as unknown and why.
 - "declined": the server refuses, or only serves a different patient than the one asked about. Give no claims, and nothing about any patient.
 
 claims: one for each fact in the answer. For a list, one per distinct item (one per code, however many entries share it). For readings, one per reading, and one per part for a reading with parts, such as the two numbers of a blood pressure.

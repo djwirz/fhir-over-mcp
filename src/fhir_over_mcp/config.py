@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import tomllib
+from importlib import resources
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "default.toml"
+# The default file ships inside the package, so an installed wheel finds it as the source tree does.
+DEFAULT_CONFIG = Path(str(resources.files("fhir_over_mcp") / "default.toml"))
 
 
 class FhirSettings(BaseModel):

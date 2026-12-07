@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+    ignore:
+      # The cohort moves only by a reviewed change of tag: it can change every score (ADR 0008).
+      - dependency-name: synthetic-cohort
+      # pyproject.toml holds the MCP SDK below 3.
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]

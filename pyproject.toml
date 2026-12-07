@@ -1,6 +1,6 @@
 [project]
 name = "fhir-over-mcp"
-version = "0.2.0"
+version = "0.2.1"
 description = "A read-only, patient-scoped MCP server over a synthetic FHIR record, with an eval suite scored against code-derived ground truth."
 requires-python = "==3.12.*"
 # What the server needs, and all the deployed package gets (ADR 0014). The eval's own are in

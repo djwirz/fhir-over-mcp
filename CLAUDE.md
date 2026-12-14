@@ -32,3 +32,6 @@ Building. The spec and ADRs 0001–0006 were accepted in PR #1. Slices 1 (local 
 4. **Grounded:** every tool item carries its resource's reference, with values copied, not computed.
 5. **Honest empty:** "no matching data" and "couldn't get the data" are different results; an error is never an empty list.
 6. **Independent ground truth:** expected answers come from the cohort files by code, never from a model or through the server's tools.
+
+## Local differences
+- This project needs its local HAPI server (`docker compose up -d`) for development and evals, so run it locally.
